@@ -1,0 +1,54 @@
+# Shared Postgres for every app, run by the CloudNativePG operator.
+#
+# Services created by the operator:
+#   db-postgres-rw.databases.svc.cluster.local:5432   read-write (use this)
+#   db-postgres-ro.databases.svc.cluster.local:5432   read-only replicas (none while instances: 1)
+#
+# Adding an app = a role below + a Database + an ExternalSecret in
+# postgres-credentials.yaml, all named after the app.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: db-postgres
+  namespace: databases
+spec:
+  # One node, so one instance: a second one on the same disk would add no real redundancy.
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:18 # pin a minor version, e.g. 18.1
+  # Every pod (and Service, Secret) the operator creates carries this label;
+  # app NetworkPolicies select the database by it.
+  inheritedMetadata:
+    labels:
+      app: db-postgres
+  storage:
+    storageClass: local-path
+    size: 10Gi
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 1Gi }
+  postgresql:
+    parameters:
+      shared_buffers: 128MB
+      max_connections: "100"
+  # One login role per app; passwords come from Vaultwarden via ESO.
+  managed:
+    roles:
+      - name: wca
+        ensure: present
+        login: true
+        passwordSecret:
+          name: db-wca-credentials
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: wca
+  namespace: databases
+spec:
+  cluster:
+    name: db-postgres
+  name: wca
+  owner: wca
+  ensure: present
+  # Keep the data if this manifest is ever deleted.
+  databaseReclaimPolicy: retain

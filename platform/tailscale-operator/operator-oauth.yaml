@@ -1,0 +1,31 @@
+# OAuth credentials for the Tailscale Kubernetes operator, from Vaultwarden.
+# The operator's Helm chart reads the Secret `operator-oauth` (keys client_id,
+# client_secret) when no OAuth values are passed to `helm install`.
+#
+# Vaultwarden item `tailscale-operator` (Login type, readable by the ESO account):
+#   username = OAuth client ID
+#   password = OAuth client secret (tskey-client-...)
+# The OAuth client needs the scopes Devices → Core (write) and Keys → Auth Keys
+# (write), with tag `tag:k8s-operator`.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: operator-oauth
+  namespace: tailscale
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: bitwarden-login
+  target:
+    name: operator-oauth
+    creationPolicy: Owner
+  data:
+    - secretKey: client_id
+      remoteRef:
+        key: tailscale-operator
+        property: username
+    - secretKey: client_secret
+      remoteRef:
+        key: tailscale-operator
+        property: password

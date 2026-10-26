@@ -1,0 +1,46 @@
+# Only namespaces labelled `postgres-access: "true"` may reach Postgres, plus the
+# CloudNativePG operator, which needs the instance's status port (8000) and 5432.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: db-postgres-ingress
+  namespace: databases
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: db-postgres
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              postgres-access: "true"
+      ports:
+        - protocol: TCP
+          port: 5432
+    # The Tailscale operator's proxy for db-postgres-tailnet (tailnet access)
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: tailscale
+      ports:
+        - protocol: TCP
+          port: 5432
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: cnpg-system
+      ports:
+        - protocol: TCP
+          port: 8000
+        - protocol: TCP
+          port: 5432
+    # Instances of the same cluster (replication, if instances is ever raised)
+    - from:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: db-postgres
+      ports:
+        - protocol: TCP
+          port: 5432

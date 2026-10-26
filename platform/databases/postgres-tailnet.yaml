@@ -1,0 +1,22 @@
+# Postgres on the tailnet only: the Tailscale operator gives this Service its own
+# device, reachable at postgres.<tailnet>.ts.net:5432 by whoever the tailnet
+# access rules allow (tag:k8s-db). Nothing is exposed on the node or the internet.
+apiVersion: v1
+kind: Service
+metadata:
+  name: db-postgres-tailnet
+  namespace: databases
+  annotations:
+    tailscale.com/expose: "true"
+    tailscale.com/hostname: postgres
+    tailscale.com/tags: tag:k8s-db
+spec:
+  type: ClusterIP
+  # The current primary, like the operator's own db-postgres-rw Service.
+  selector:
+    cnpg.io/cluster: db-postgres
+    cnpg.io/instanceRole: primary
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432

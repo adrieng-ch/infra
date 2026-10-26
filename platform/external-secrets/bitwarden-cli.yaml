@@ -1,0 +1,121 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: bitwarden-cli-entrypoint, namespace: external-secrets }
+data:
+  entrypoint.sh: |
+    #!/bin/sh
+    set -eu
+    export PATH="/opt/bw/bin:$PATH"
+    bw logout >/dev/null 2>&1 || true
+    bw config server "$BW_HOST"
+    bw login --apikey                    # reads BW_CLIENTID / BW_CLIENTSECRET
+    BW_SESSION="$(bw unlock --passwordenv BW_PASSWORD --raw)"
+    export BW_SESSION
+    bw unlock --check
+    # CLI >= 2026.6.0 needs '--hostname all' (older CLIs: 0.0.0.0), or its
+    # Host-header allowlist answers ESO with 403.
+    exec bw serve --hostname all --port 8087
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: bitwarden-cli, namespace: external-secrets }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: bitwarden-cli } }
+  template:
+    metadata: { labels: { app: bitwarden-cli } }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000 # the image's built-in "node" user
+        runAsGroup: 1000
+        fsGroup: 1000
+      initContainers:
+        - name: install-bw
+          image: node:22-alpine # pin: node:22-alpine@sha256:...
+          command:
+            [
+              npm,
+              install,
+              --global,
+              --prefix,
+              /opt/bw,
+              "@bitwarden/cli@2026.10.0",
+            ]
+          env:
+            - { name: NPM_CONFIG_CACHE, value: /tmp/.npm }
+            - { name: NPM_CONFIG_UPDATE_NOTIFIER, value: "false" }
+          volumeMounts:
+            - { name: bw, mountPath: /opt/bw }
+            - { name: tmp, mountPath: /tmp }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+      containers:
+        - name: bitwarden-cli
+          image: node:22-alpine # same pinned digest as above
+          command: [/bin/sh, /scripts/entrypoint.sh]
+          envFrom: [{ secretRef: { name: bitwarden-cli } }]
+          env:
+            - { name: HOME, value: /tmp }
+            - { name: BITWARDENCLI_APPDATA_DIR, value: /tmp/bw }
+          ports: [{ name: http, containerPort: 8087 }]
+          startupProbe:
+            tcpSocket: { port: 8087 }
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            tcpSocket: { port: 8087 }
+          livenessProbe: # also re-syncs the vault every 10 minutes
+            exec:
+              command:
+                [
+                  wget,
+                  -q,
+                  -O,
+                  /dev/null,
+                  --post-data=,
+                  http://127.0.0.1:8087/sync,
+                ]
+            periodSeconds: 600
+            timeoutSeconds: 20
+          resources:
+            requests: { cpu: 10m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: bw, mountPath: /opt/bw, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+            - { name: scripts, mountPath: /scripts, readOnly: true }
+      volumes:
+        - name: bw
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+        - name: scripts
+          configMap: { name: bitwarden-cli-entrypoint }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: bitwarden-cli, namespace: external-secrets }
+spec:
+  selector: { app: bitwarden-cli }
+  ports: [{ name: http, port: 8087, targetPort: http }]
+---
+# bw serve has NO authentication: only ESO may talk to it
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: bitwarden-cli, namespace: external-secrets }
+spec:
+  podSelector: { matchLabels: { app: bitwarden-cli } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: external-secrets }
+      ports: [{ port: 8087, protocol: TCP }]
