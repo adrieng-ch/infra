@@ -1,0 +1,16 @@
+# Nightly base backup at 03:00, one hour before unattended-upgrades may reboot
+# the node. WAL is archived continuously in between (postgres-cluster.yaml).
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: db-postgres-nightly
+  namespace: databases
+spec:
+  schedule: "0 0 3 * * *" # seconds minutes hours day month weekday
+  immediate: true # also take one as soon as this is applied
+  backupOwnerReference: self
+  cluster:
+    name: db-postgres
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io

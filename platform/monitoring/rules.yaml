@@ -1,0 +1,79 @@
+# Alerts for this cluster's own components. kube-prometheus-stack already covers
+# the generic ones: crash loops, unavailable Deployments, node disk/memory, etc.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: platform
+  namespace: monitoring
+spec:
+  groups:
+    - name: ingress
+      rules:
+        - alert: CloudflaredTunnelDown
+          expr: sum(cloudflared_tunnel_ha_connections) < 1 or absent(cloudflared_tunnel_ha_connections)
+          for: 5m
+          labels: { severity: critical }
+          annotations:
+            summary: No cloudflared replica has a connection to Cloudflare; every public hostname is down.
+            runbook: kubectl -n cloudflared logs deploy/cloudflared (docs/01-kubernetes.md, 9.3)
+
+    - name: secrets
+      rules:
+        - alert: ExternalSecretNotSynced
+          expr: externalsecret_status_condition{condition="Ready", status="False"} == 1
+          for: 30m
+          labels: { severity: warning }
+          annotations:
+            summary: ExternalSecret {{ $labels.namespace }}/{{ $labels.name }} has not synced for 30 minutes.
+            runbook: kubectl -n {{ $labels.namespace }} describe externalsecret {{ $labels.name }}
+        - alert: ClusterSecretStoreNotReady
+          expr: clustersecretstore_status_condition{condition="Ready", status="False"} == 1
+          for: 15m
+          labels: { severity: critical }
+          annotations:
+            summary: ClusterSecretStore {{ $labels.name }} is not ready; no secret can sync from Vaultwarden.
+            runbook: kubectl -n external-secrets logs deploy/bitwarden-cli
+        - alert: BitwardenCliDown
+          expr: kube_deployment_status_replicas_available{namespace="external-secrets", deployment="bitwarden-cli"} < 1
+          for: 15m
+          labels: { severity: critical }
+          annotations:
+            summary: bw serve is not running; ExternalSecrets can't refresh (existing Secrets keep working).
+            runbook: kubectl -n external-secrets logs deploy/bitwarden-cli --previous
+
+    - name: postgres
+      rules:
+        - alert: PostgresDown
+          expr: cnpg_collector_up{cluster="db-postgres"} == 0 or absent(cnpg_collector_up{cluster="db-postgres"})
+          for: 5m
+          labels: { severity: critical }
+          annotations:
+            summary: Postgres instance of db-postgres is down or not being scraped.
+            runbook: kubectl -n databases get cluster db-postgres; kubectl -n databases logs -l cnpg.io/cluster=db-postgres
+        - alert: PostgresWALArchivingFailing
+          expr: cnpg_pg_stat_archiver_last_failed_time > cnpg_pg_stat_archiver_last_archived_time
+          for: 15m
+          labels: { severity: critical }
+          annotations:
+            summary: WAL archiving to R2 is failing; point-in-time recovery stops at the last archived segment and WAL piles up on disk.
+            runbook: kubectl -n databases logs {{ $labels.pod }} -c plugin-barman-cloud
+        - alert: PostgresBackupTooOld
+          expr: time() - barman_cloud_cloudnative_pg_io_last_available_backup_timestamp > 30 * 3600
+          for: 15m
+          labels: { severity: critical }
+          annotations:
+            summary: The newest base backup of db-postgres is more than 30 hours old.
+            runbook: kubectl -n databases get backups --sort-by=.metadata.creationTimestamp
+        - alert: PostgresBackupMetricsMissing
+          expr: absent(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp)
+          for: 2h
+          labels: { severity: warning }
+          annotations:
+            summary: No backup metrics from db-postgres; either no backup has ever succeeded or the plugin isn't reporting.
+            runbook: kubectl -n databases get backups; kubectl -n databases describe scheduledbackup db-postgres-nightly
+        - alert: PostgresConnectionsHigh
+          expr: sum by (pod) (cnpg_backends_total) / on (pod) cnpg_pg_settings_setting{name="max_connections"} > 0.8
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: Postgres is above 80% of max_connections.

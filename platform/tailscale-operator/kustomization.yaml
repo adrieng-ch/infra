@@ -1,12 +1,13 @@
-# Apply this first, then install the operator itself with Helm:
-#
-#   helm repo add tailscale https://pkgs.tailscale.com/helmcharts
-#   helm repo update
-#   helm upgrade --install tailscale-operator tailscale/tailscale-operator \
-#     --namespace tailscale --version <TS_OPERATOR_CHART_VERSION> --wait
+# The operator itself is installed with Helm by bootstrap.sh (values.yaml), after
+# ESO has written the operator-oauth Secret.
 #
 # It joins the tailnet as `tailscale-operator` (tag:k8s-operator) and gives every
-# Service annotated `tailscale.com/expose: "true"` its own tailnet device.
+# Service annotated `tailscale.com/expose: "true"` its own tailnet device. The
+# tailnet policy it needs is in docs/02-platform-services.md.
+#
+# No default-deny NetworkPolicy here on purpose: proxy pods take WireGuard
+# traffic from peers (direct UDP connections), which a policy would push onto
+# DERP relays.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 

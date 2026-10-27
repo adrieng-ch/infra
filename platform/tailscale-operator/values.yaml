@@ -1,0 +1,14 @@
+# Helm values for tailscale/tailscale-operator (version pinned in bootstrap.sh).
+# No oauth.* values: the chart then reads the operator-oauth Secret, which ESO
+# writes from Vaultwarden (operator-oauth.yaml).
+operatorConfig:
+  hostname: tailscale-operator
+  defaultTags: [tag:k8s-operator]
+  resources:
+    requests: { cpu: 10m, memory: 64Mi }
+    limits: { memory: 256Mi }
+
+# Tag for proxies whose Service has no tailscale.com/tags annotation. Every
+# Service in this repo sets its own (tag:k8s-db, tag:k8s-monitoring).
+proxyConfig:
+  defaultTags: tag:k8s

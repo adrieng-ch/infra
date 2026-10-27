@@ -1,0 +1,63 @@
+name: validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  KUSTOMIZE_VERSION: v5.8.3
+  KUBECONFORM_VERSION: v0.8.0
+  # Kubernetes version the manifests are checked against (k3s minor, plan.yaml).
+  KUBERNETES_VERSION: 1.36.0
+
+jobs:
+  manifests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install kustomize and kubeconform
+        run: |
+          mkdir -p "$HOME/bin"
+          curl -fsSL "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2F${KUSTOMIZE_VERSION}/kustomize_${KUSTOMIZE_VERSION}_linux_amd64.tar.gz" | tar -xz -C "$HOME/bin"
+          curl -fsSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" | tar -xz -C "$HOME/bin" kubeconform
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      - name: Build and validate every kustomization
+        run: |
+          set -euo pipefail
+          for dir in . platform/* apps/*; do
+            echo "::group::$dir"
+            kustomize build "$dir" | kubeconform -strict -summary \
+              -kubernetes-version "$KUBERNETES_VERSION" \
+              -schema-location default \
+              -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+              -ignore-missing-schemas
+            echo "::endgroup::"
+          done
+
+      - name: No unfilled placeholders except the documented ones
+        run: |
+          # <R2_ACCOUNT_ID> is filled in per installation; bootstrap.sh checks it.
+          if grep -rnE '<[A-Z_]+_VERSION>' platform apps; then
+            echo "unpinned version placeholder found" >&2
+            exit 1
+          fi
+
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: shellcheck bootstrap.sh node/k3s-backup/k3s-backup.sh
+
+  renovate-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate renovate.json
+        run: npx --yes --package renovate@latest -- renovate-config-validator --strict

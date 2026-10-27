@@ -36,6 +36,14 @@ spec:
           port: 8000
         - protocol: TCP
           port: 5432
+    # Prometheus scraping the instance metrics (podmonitor.yaml)
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - protocol: TCP
+          port: 9187
     # Instances of the same cluster (replication, if instances is ever raised)
     - from:
         - podSelector:

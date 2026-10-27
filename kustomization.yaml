@@ -1,0 +1,19 @@
+# Everything in the cluster that this repo manages, for `kustomize build .` in CI
+# and for re-applying after the first install. On an empty cluster use
+# ./bootstrap.sh instead: it installs the Helm charts whose CRDs these
+# manifests need, in the right order.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - platform/traefik
+  - platform/cert-manager
+  - platform/external-secrets
+  - platform/cloudflared
+  - platform/tailscale-operator
+  - platform/cnpg
+  - platform/databases
+  - platform/monitoring
+  - platform/system-upgrade
+  - apps/wca
+  - apps/lauzhack

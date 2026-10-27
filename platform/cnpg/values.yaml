@@ -1,0 +1,9 @@
+# Helm values for cnpg/cloudnative-pg (version pinned in bootstrap.sh).
+monitoring:
+  podMonitorEnabled: true
+  grafanaDashboard:
+    create: true   # picked up by Grafana's dashboard sidecar (label grafana_dashboard=1)
+
+resources:
+  requests: { cpu: 10m, memory: 64Mi }
+  limits: { memory: 256Mi }

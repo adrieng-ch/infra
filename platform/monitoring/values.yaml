@@ -1,0 +1,120 @@
+# Helm values for prometheus-community/kube-prometheus-stack (version pinned in
+# bootstrap.sh), sized for one 4 GB k3s node.
+crds:
+  enabled: false # installed separately by bootstrap.sh (prometheus-operator-crds)
+
+# k3s runs these inside the k3s process; they can't be scraped as separate jobs.
+kubeControllerManager: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeProxy: { enabled: false }
+kubeEtcd: { enabled: false }
+defaultRules:
+  rules:
+    etcd: false
+    kubeControllerManager: false
+    kubeSchedulerAlerting: false
+    kubeSchedulerRecording: false
+    kubeProxy: false
+    windows: false
+windowsMonitoring: { enabled: false }
+
+prometheus:
+  prometheusSpec:
+    retention: 7d
+    retentionSize: 4GB
+    # Pick up every ServiceMonitor/PodMonitor/PrometheusRule in the cluster,
+    # not only the ones labelled for this Helm release.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
+    resources:
+      requests: { cpu: 100m, memory: 400Mi }
+      limits: { memory: 1Gi }
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: local-path
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests: { storage: 5Gi }
+
+alertmanager:
+  alertmanagerSpec:
+    # Mounted at /etc/alertmanager/secrets/alertmanager-notifiers/ (secrets.yaml)
+    secrets: [alertmanager-notifiers]
+    resources:
+      requests: { cpu: 10m, memory: 32Mi }
+      limits: { memory: 128Mi }
+  config:
+    route:
+      receiver: discord
+      group_by: [alertname, namespace]
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 12h
+      routes:
+        # Dead man's switch: Watchdog always fires, and healthchecks.io emails you
+        # when the pings stop, i.e. when the cluster or Alertmanager is down.
+        - receiver: healthchecks
+          matchers: ['alertname = "Watchdog"']
+          group_wait: 0s
+          group_interval: 1m
+          repeat_interval: 1m
+        - receiver: "null"
+          matchers: ['alertname = "InfoInhibitor"']
+    inhibit_rules:
+      - source_matchers: ['severity = "critical"']
+        target_matchers: ['severity =~ "warning|info"']
+        equal: [namespace, alertname]
+      - source_matchers: ['severity = "warning"']
+        target_matchers: ['severity = "info"']
+        equal: [namespace, alertname]
+      - source_matchers: ['alertname = "InfoInhibitor"']
+        target_matchers: ['severity = "info"']
+        equal: [namespace]
+    receivers:
+      - name: "null"
+      - name: discord
+        discord_configs:
+          - webhook_url_file: /etc/alertmanager/secrets/alertmanager-notifiers/discord-webhook-url
+            send_resolved: true
+      - name: healthchecks
+        webhook_configs:
+          - url_file: /etc/alertmanager/secrets/alertmanager-notifiers/healthchecks-url
+            send_resolved: false
+
+# Reachable only on the tailnet, at http://grafana (Tailscale operator proxy).
+grafana:
+  admin:
+    existingSecret: grafana-admin # secrets.yaml
+    userKey: admin-user
+    passwordKey: admin-password
+  service:
+    annotations:
+      tailscale.com/expose: "true"
+      tailscale.com/hostname: grafana
+      tailscale.com/tags: tag:k8s-monitoring
+  # Dashboards come from ConfigMaps (this chart, CNPG, ...), so no volume needed.
+  persistence: { enabled: false }
+  sidecar:
+    dashboards:
+      searchNamespace: ALL
+  resources:
+    requests: { cpu: 10m, memory: 128Mi }
+    limits: { memory: 256Mi }
+
+prometheusOperator:
+  resources:
+    requests: { cpu: 10m, memory: 64Mi }
+    limits: { memory: 256Mi }
+
+kube-state-metrics:
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 128Mi }
+
+prometheus-node-exporter:
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 64Mi }

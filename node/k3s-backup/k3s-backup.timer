@@ -1,0 +1,11 @@
+[Unit]
+Description=Nightly k3s datastore backup
+
+[Timer]
+# Before unattended-upgrades may reboot at 04:00.
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

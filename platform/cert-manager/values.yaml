@@ -1,0 +1,23 @@
+# Helm values for jetstack/cert-manager (version pinned in bootstrap.sh).
+# Only used internally, for the mTLS certificates between the CloudNativePG
+# operator and its Barman Cloud plugin; public TLS stays at Cloudflare's edge.
+crds:
+  enabled: true
+  keep: true
+
+prometheus:
+  enabled: true
+  servicemonitor:
+    enabled: true
+
+resources:
+  requests: { cpu: 10m, memory: 64Mi }
+  limits: { memory: 256Mi }
+webhook:
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 128Mi }
+cainjector:
+  resources:
+    requests: { cpu: 10m, memory: 64Mi }
+    limits: { memory: 256Mi }

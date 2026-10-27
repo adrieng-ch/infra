@@ -5,5 +5,9 @@ resources:
   - namespace.yaml
   - networkpolicy.yaml
   - postgres-credentials.yaml
+  - backup-credentials.yaml
+  - object-store.yaml
   - postgres-cluster.yaml
+  - scheduled-backup.yaml
   - postgres-tailnet.yaml
+  - podmonitor.yaml

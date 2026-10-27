@@ -72,7 +72,7 @@ You need one Linux server, a domain whose DNS is hosted on Cloudflare, and a wor
 | `<BW_CLI_VERSION>`      | [@bitwarden/cli on npm](https://www.npmjs.com/package/@bitwarden/cli)                                                                                  |
 | `node:22-alpine`        | Base image for the CLI pod; pin it as `node:22-alpine@sha256:...` with the digest from [Docker Hub](https://hub.docker.com/_/node/tags?name=22-alpine) |
 
-Keep every manifest from this guide in a git repo (for example this `infra/` folder: shared components under `platform/<component>/`, per-app resources under `apps/<app>/`) so the cluster can be rebuilt with `kubectl apply -f`.
+Keep every manifest from this guide in a git repo (for example this `infra/` folder: shared components under `platform/<component>/`, per-app resources under `apps/<app>/`) so the cluster can be rebuilt. In this repo, `./bootstrap.sh` applies everything in order once k3s is up and the two manual secrets exist; see the [README](../README.md).
 
 ## 1. Prepare the server
 
@@ -86,7 +86,7 @@ Before installing anything, patch the OS, turn off password SSH, and set a firew
 sudo apt update && sudo apt full-upgrade -y
 sudo apt install -y curl ca-certificates gnupg ufw fail2ban unattended-upgrades jq sqlite3
 sudo hostnamectl set-hostname kube-01
-sudo timedatectl set-timezone Europe/Paris
+sudo timedatectl set-timezone Europe/Zurich
 sudo dpkg-reconfigure -plow unattended-upgrades   # answer Yes
 ```
 
@@ -231,6 +231,7 @@ spec:
         - name: cloudflared
           image: cloudflare/cloudflared:<CLOUDFLARED_VERSION>
           args: [tunnel, --no-autoupdate, --metrics, 0.0.0.0:2000, run]
+          ports: [{ name: metrics, containerPort: 2000 }]
           env:
             - name: TUNNEL_TOKEN
               valueFrom:
@@ -273,7 +274,7 @@ spec:
     spec:
       containers:
         - name: whoami
-          image: traefik/whoami
+          image: traefik/whoami:v1.12.0
           ports: [{ containerPort: 80 }]
 ---
 apiVersion: v1
@@ -322,6 +323,8 @@ You don't run Vaultwarden: the secrets live in an account on the hosted instance
 ## 6. External Secrets Operator
 
 Install ESO with Helm, including its CRDs. Use a chart new enough to serve the `external-secrets.io/v1` API, which every manifest below uses.
+
+**In this repo, `./bootstrap.sh external-secrets` does steps 6 and 7 for you**, with the chart version and values pinned in the repo (`platform/external-secrets/values.yaml`). The commands below show what it runs.
 
 ```bash
 helm repo add external-secrets https://charts.external-secrets.io
@@ -589,7 +592,7 @@ To migrate the tunnel token, store it in a Vaultwarden item as a custom field `t
 
 ## 9. Backups, hardening, troubleshooting
 
-The manifests in git rebuild the cluster, and the secrets live on `vault.vaultwarden.uk`, so there is no Vaultwarden data on the server to back up. What you still need is your own copy of the vault, in case the hosted service goes away.
+The manifests in git rebuild the cluster, and the secrets live on `vault.vaultwarden.uk`, so there is no Vaultwarden data on the server to back up. Two things on the server do need backups once you add them: the shared Postgres (WAL and nightly base backups to R2) and the k3s datastore (a nightly encrypted archive to R2). Both are set up and restored in [03-backup-restore.md](03-backup-restore.md). What this section adds is your own copy of the vault, in case the hosted service goes away.
 
 **9.1 Export the vault regularly.** From your laptop, as the account that owns the cluster secrets (the service account, or yours if you use the organization from 5.3):
 
@@ -609,9 +612,10 @@ Keep the export off the server, and take a new one after you add secrets. A pass
 - [ ] `nettest` pod from 7.3 times out against `bitwarden-cli`
 - [ ] `sudo ufw status` on the server shows only SSH allowed from outside
 - [ ] `ss -tlnp` shows nothing public on 80, 443 or 6443
-- [ ] All image tags pinned; Renovate or Dependabot watching the repo
+- [ ] All image tags and chart versions pinned; the Renovate GitHub app is installed on the repo (`renovate.json`)
 - [ ] An encrypted vault export (9.1) is stored off the server
-- [ ] Break-glass kit stored offline: tunnel token, service account API key and master password, k3s `server/token` and `server/cred/`
+- [ ] Postgres and k3s backups run and a restore has been tested once ([03-backup-restore.md](03-backup-restore.md))
+- [ ] Break-glass kit stored offline: tunnel token, service account API key and master password, k3s `server/token` and `server/cred/`, the age key for k3s backups
 
 **9.3 Troubleshooting**
 
@@ -628,3 +632,5 @@ Keep the export off the server, and take a new one after you add secrets. A pass
 | ExternalSecret `SecretSyncedError`                | Wrong item ID or field name, or the store isn't Valid    | `kubectl describe externalsecret <name>`; `kubectl get clustersecretstores`                            |
 | ESO times out reaching the CLI                    | NetworkPolicy label mismatch                             | `kubectl -n external-secrets get pods --show-labels`; the policy must match the controller's labels    |
 | Item changed but the Secret is stale              | CLI cache not synced yet                                 | Wait 10 min, or `force-sync` annotation (8.2)                                                          |
+
+Next: [02-platform-services.md](02-platform-services.md) adds the Tailscale operator, the shared Postgres with backups, monitoring and k3s upgrades.

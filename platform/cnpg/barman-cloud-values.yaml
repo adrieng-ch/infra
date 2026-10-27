@@ -1,0 +1,6 @@
+# Helm values for cnpg/plugin-barman-cloud (version pinned in bootstrap.sh).
+# Must live in the operator's namespace (cnpg-system). Needs cert-manager: the
+# chart issues the mTLS certificates the operator and plugin talk over.
+resources:
+  requests: { cpu: 10m, memory: 64Mi }
+  limits: { memory: 256Mi }

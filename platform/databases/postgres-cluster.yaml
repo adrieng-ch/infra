@@ -6,6 +6,9 @@
 #
 # Adding an app = a role below + a Database + an ExternalSecret in
 # postgres-credentials.yaml, all named after the app.
+#
+# Backups: WAL is archived continuously and a base backup is taken nightly to R2
+# (object-store.yaml, scheduled-backup.yaml). Restore: docs/03-backup-restore.md.
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
@@ -14,12 +17,20 @@ metadata:
 spec:
   # One node, so one instance: a second one on the same disk would add no real redundancy.
   instances: 1
-  imageName: ghcr.io/cloudnative-pg/postgresql:18 # pin a minor version, e.g. 18.1
+  # Same image as the floating `18` tag; Renovate bumps the minor version.
+  # Never change the major version here: that needs a pg_upgrade or import.
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.6
   # Every pod (and Service, Secret) the operator creates carries this label;
   # app NetworkPolicies select the database by it.
   inheritedMetadata:
     labels:
       app: db-postgres
+  # Continuous WAL archiving to R2, through the Barman Cloud plugin.
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: r2-postgres
   storage:
     storageClass: local-path
     size: 10Gi

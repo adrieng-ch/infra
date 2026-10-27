@@ -1,0 +1,26 @@
+# Upgrades the k3s server (the only node) to `version`. k3s restarts in place:
+# pods keep running, the API is gone for about a minute. Take a datastore backup
+# first (node/k3s-backup) and upgrade one Kubernetes minor version at a time.
+apiVersion: upgrade.cattle.io/v1
+kind: Plan
+metadata:
+  name: k3s-server
+  namespace: system-upgrade
+spec:
+  version: v1.36.5+k3s1
+  concurrency: 1
+  cordon: true
+  serviceAccountName: system-upgrade
+  nodeSelector:
+    matchExpressions:
+      - key: node-role.kubernetes.io/control-plane
+        operator: In
+        values: ["true"]
+  tolerations:
+    - key: CriticalAddonsOnly
+      operator: Exists
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+      effect: NoSchedule
+  upgrade:
+    image: rancher/k3s-upgrade

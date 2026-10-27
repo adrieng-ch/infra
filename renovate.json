@@ -1,0 +1,72 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", ":dependencyDashboard"],
+  "timezone": "Europe/Zurich",
+  "schedule": ["before 6am on saturday"],
+  "kubernetes": {
+    "managerFilePatterns": ["/^platform/.+\\.yaml$/", "/^apps/.+\\.yaml$/"]
+  },
+  "customManagers": [
+    {
+      "description": "Helm chart versions in bootstrap.sh",
+      "customType": "regex",
+      "managerFilePatterns": ["/^bootstrap\\.sh$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+) registryUrl=(?<registryUrl>\\S+)\\n\\w+=(?<currentValue>\\S+)"
+      ]
+    },
+    {
+      "description": "Bitwarden CLI installed from npm by the bitwarden-cli init container",
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/external-secrets/bitwarden-cli\\.yaml$/"],
+      "matchStrings": ["\"@bitwarden/cli@(?<currentValue>[^\"]+)\""],
+      "datasourceTemplate": "npm",
+      "depNameTemplate": "@bitwarden/cli"
+    },
+    {
+      "description": "CloudNativePG Postgres image (imageName is not a standard image field)",
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/databases/postgres-cluster\\.yaml$/"],
+      "matchStrings": ["imageName: (?<depName>ghcr\\.io/cloudnative-pg/postgresql):(?<currentValue>\\d+\\.\\d+)"],
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)$"
+    },
+    {
+      "description": "k3s version in the system-upgrade Plan",
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/system-upgrade/plan\\.yaml$/"],
+      "matchStrings": ["version: (?<currentValue>v\\d+\\.\\d+\\.\\d+\\+k3s\\d+)"],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "k3s-io/k3s",
+      "versioningTemplate": "semver-coerced"
+    },
+    {
+      "description": "system-upgrade-controller release manifests",
+      "customType": "regex",
+      "managerFilePatterns": ["/^platform/system-upgrade/kustomization\\.yaml$/"],
+      "matchStrings": ["system-upgrade-controller/releases/download/(?<currentValue>v[^/]+)/"],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "rancher/system-upgrade-controller"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Postgres major versions need a pg_upgrade or import, never a tag bump",
+      "matchDepNames": ["ghcr.io/cloudnative-pg/postgresql"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "One Kubernetes minor at a time; bootstrap.sh refuses bigger jumps",
+      "matchDepNames": ["k3s-io/k3s"],
+      "separateMinorPatch": true,
+      "separateMultipleMinor": true
+    },
+    {
+      "description": "Keep node on the 22 LTS line and pinned by digest",
+      "matchDepNames": ["node"],
+      "allowedVersions": "/^22-alpine$/",
+      "pinDigests": true
+    }
+  ]
+}
