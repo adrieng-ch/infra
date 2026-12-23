@@ -170,7 +170,8 @@ The server joins your tailnet as a **tagged** device (`tag:server`): its node ke
     "tag:k8s-operator": ["autogroup:admin"],
     "tag:k8s": ["tag:k8s-operator"],
     "tag:k8s-db": ["tag:k8s-operator"],
-    "tag:k8s-monitoring": ["tag:k8s-operator"]
+    "tag:k8s-monitoring": ["tag:k8s-operator"],
+    "tag:k8s-cube": ["tag:k8s-operator"]
   },
   "grants": [
     // your own devices can reach each other
@@ -185,7 +186,9 @@ The server joins your tailnet as a **tagged** device (`tag:server`): its node ke
     { "src": ["tag:ci"], "dst": ["tag:server"], "ip": ["tcp:6443"] },
     // Postgres (postgres:5432) and Grafana (http://grafana) from your devices
     { "src": ["you@example.com"], "dst": ["tag:k8s-db"], "ip": ["tcp:5432"] },
-    { "src": ["you@example.com"], "dst": ["tag:k8s-monitoring"], "ip": ["tcp:80"] }
+    { "src": ["you@example.com"], "dst": ["tag:k8s-monitoring"], "ip": ["tcp:80"] },
+    // cstimer + cube-db (https://cstimer.<tailnet>.ts.net) from your devices
+    { "src": ["you@example.com"], "dst": ["tag:k8s-cube"], "ip": ["tcp:443"] }
   ]
 }
 ```

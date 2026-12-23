@@ -17,3 +17,4 @@ resources:
   - platform/system-upgrade
   - apps/wca
   - apps/lauzhack
+  - apps/cube-db

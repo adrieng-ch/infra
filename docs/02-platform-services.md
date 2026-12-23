@@ -60,7 +60,7 @@ metadata:
     tailscale.com/tags: tag:k8s-db       # the tailnet policy decides who may connect
 ```
 
-The tailnet policy decides who reaches these devices. Nothing is published on the node or to the internet. In this repo the operator exposes `postgres` (`platform/databases/postgres-tailnet.yaml`) and `grafana` (`platform/monitoring/values.yaml`).
+The tailnet policy decides who reaches these devices. Nothing is published on the node or to the internet. In this repo the operator exposes `postgres` (`platform/databases/postgres-tailnet.yaml`) and `grafana` (`platform/monitoring/values.yaml`). The cube-db repo exposes `cstimer` with an Ingress of class `tailscale`, which also gets an HTTPS certificate; that needs **HTTPS Certificates** enabled once under **DNS** in the Tailscale admin console.
 
 The `tailscale` namespace has no default-deny NetworkPolicy. The proxies receive WireGuard packets directly from peers, and a policy would force those connections onto DERP relays. The namespaces behind the proxies (`databases`, `monitoring`) allow the `tailscale` namespace explicitly, and only on the exposed port.
 

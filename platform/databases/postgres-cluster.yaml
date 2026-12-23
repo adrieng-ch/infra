@@ -49,6 +49,11 @@ spec:
         login: true
         passwordSecret:
           name: db-wca-credentials
+      - name: cube-db
+        ensure: present
+        login: true
+        passwordSecret:
+          name: db-cube-db-credentials
 ---
 apiVersion: postgresql.cnpg.io/v1
 kind: Database
@@ -60,6 +65,20 @@ spec:
     name: db-postgres
   name: wca
   owner: wca
+  ensure: present
+  # Keep the data if this manifest is ever deleted.
+  databaseReclaimPolicy: retain
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: cube-db
+  namespace: databases
+spec:
+  cluster:
+    name: db-postgres
+  name: cube-db
+  owner: cube-db
   ensure: present
   # Keep the data if this manifest is ever deleted.
   databaseReclaimPolicy: retain
