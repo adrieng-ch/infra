@@ -45,7 +45,7 @@ alertmanager:
     secrets: [alertmanager-notifiers]
     resources:
       requests: { cpu: 10m, memory: 32Mi }
-      limits: { memory: 128Mi }
+      limits: { memory: 160Mi }
   config:
     route:
       receiver: discord
@@ -116,7 +116,7 @@ prometheusOperator:
 kube-state-metrics:
   resources:
     requests: { cpu: 10m, memory: 32Mi }
-    limits: { memory: 128Mi }
+    limits: { memory: 160Mi }
 
 prometheus-node-exporter:
   resources:
