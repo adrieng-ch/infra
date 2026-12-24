@@ -67,6 +67,13 @@
       "matchDepNames": ["node"],
       "allowedVersions": "/^22-alpine$/",
       "pinDigests": true
+    },
+    {
+      "description": "Patch and digest bumps merge themselves once CI passes, and Flux deploys them. Not k3s: that upgrades the node",
+      "matchUpdateTypes": ["patch", "digest", "pin", "pinDigest"],
+      "matchDepNames": ["!k3s-io/k3s"],
+      "automerge": true,
+      "platformAutomerge": false
     }
   ]
 }
