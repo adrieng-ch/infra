@@ -32,7 +32,7 @@ The items are looked up **by name**, so each name must match exactly one item th
 
 **1.2 Tailscale.** Add the `tag:k8s*` tag owners and the Postgres/Grafana grants to the tailnet policy; the full policy is in [00-server-from-scratch.md](00-server-from-scratch.md), step 4.1. Then, in the admin console's settings, create an **OAuth client** with the scopes **Devices → Core (write)** and **Keys → Auth Keys (write)**, tagged `tag:k8s-operator`. Its ID and secret go in the `tailscale-operator` item.
 
-**1.3 Cloudflare R2.** In the dashboard → **R2**, create the bucket `kube-01-postgres`. Under **Manage API tokens**, create a token with **Object Read & Write** on that bucket only. Put the account ID shown on the R2 overview page into `platform/databases/object-store.yaml` in place of `<R2_ACCOUNT_ID>`; it is not a secret.
+**1.3 Cloudflare R2.** In the dashboard → **R2**, create the bucket `kube-01-postgres`. Under **Manage API tokens**, create a token with **Object Read & Write** on that bucket only. Put the account ID shown on the R2 overview page into the `endpointURL` in `platform/databases/object-store.yaml` (already set for kube-01); it is not a secret.
 
 **1.4 Discord and healthchecks.io**
 

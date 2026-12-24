@@ -3,7 +3,7 @@
 # the database can be restored to any point in the retention window
 # (docs/03-backup-restore.md).
 #
-# Replace <R2_ACCOUNT_ID> with the account ID shown on the R2 overview page.
+# The endpoint holds the R2 account ID (R2 overview page); it is not a secret.
 apiVersion: barmancloud.cnpg.io/v1
 kind: ObjectStore
 metadata:
@@ -13,7 +13,7 @@ spec:
   retentionPolicy: 30d
   configuration:
     destinationPath: s3://kube-01-postgres/
-    endpointURL: https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com
+    endpointURL: https://82fdb636ae750f2befce52beb02611ef.r2.cloudflarestorage.com
     s3Credentials:
       accessKeyId:
         name: r2-postgres-backup

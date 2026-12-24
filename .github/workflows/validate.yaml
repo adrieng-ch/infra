@@ -42,7 +42,6 @@ jobs:
 
       - name: No unfilled placeholders except the documented ones
         run: |
-          # <R2_ACCOUNT_ID> is filled in per installation; bootstrap.sh checks it.
           if grep -rnE '<[A-Z_]+_VERSION>' platform apps; then
             echo "unpinned version placeholder found" >&2
             exit 1
