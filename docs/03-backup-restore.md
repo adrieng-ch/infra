@@ -1,6 +1,6 @@
 # Backups and restores
 
-_As of 2026-10-26_
+_As of 2026-12-24_
 
 This guide covers what is backed up, where it goes, and the exact steps for each restore. Read the restore you would need before you need it, and test the Postgres one once (section 4).
 
@@ -10,7 +10,7 @@ This guide covers what is backed up, where it goes, and the exact steps for each
 | ---------------------------- | --------------------------------------------------- | ------------------------------ | ------- | --------------------------------- |
 | Manifests, Helm values       | git                                                 | GitHub                         | forever | `./bootstrap.sh`                  |
 | App secrets                  | Vaultwarden (hosted) + your encrypted exports       | `vault.vaultwarden.uk`, laptop | -       | ESO re-syncs them                 |
-| Postgres (all app databases) | Barman Cloud plugin: WAL continuously, base nightly | R2 `kube-01-postgres`          | 30 days | any point in time (section 3)     |
+| Postgres (all app databases) | Barman Cloud plugin: WAL continuously, base nightly | R2 `kube-01-postgres`          | 30 days | any point in time, up to ~5 min ago (section 3) |
 | k3s datastore + keys         | `node/k3s-backup` timer, age-encrypted              | R2 `kube-01-k3s`               | 30 days | the cluster's objects (section 5) |
 | The two bootstrap secrets    | break-glass kit                                     | personal vault + offline copy  | -       | `kubectl create secret`           |
 
@@ -137,7 +137,9 @@ kubectl -n databases exec db-restore-1 -c postgres -- psql -d wca -c 'select cou
 kubectl delete -f db-restore.yaml
 ```
 
-The row counts should match the live database as of a few minutes ago.
+The row counts should match the live database as of a few minutes ago. Writes from the last few minutes may be missing: WAL reaches R2 when a segment fills or after `archive_timeout` (5 minutes), so that is how far behind a restore can be.
+
+Last tested: 2026-12-24, full restore from R2 in about a minute; every row up to the last archived segment was there.
 
 ## 5. Restore the k3s datastore
 
