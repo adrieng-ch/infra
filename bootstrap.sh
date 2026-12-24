@@ -30,7 +30,10 @@ KUBE_PROMETHEUS_STACK_VERSION=92.13.1
 STEPS=(traefik crds cert-manager external-secrets cloudflared tailscale cnpg databases monitoring system-upgrade flux)
 
 step() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
-die() { printf '\033[31merror:\033[0m %s\n' "$*" >&2; exit 1; }
+die() {
+  printf '\033[31merror:\033[0m %s\n' "$*" >&2
+  exit 1
+}
 
 chart() { # chart <release> <namespace> <repo>/<chart> <repo-url> <version> [values-file]
   local release=$1 ns=$2 ref=$3 url=$4 version=$5 values=${6:-}
