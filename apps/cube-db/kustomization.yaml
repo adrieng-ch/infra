@@ -10,4 +10,3 @@ resources:
   - cstimer.yaml
   - ingress.yaml
   - images.yaml
-  - github-deployer.yaml # until both repos stop deploying from GitHub Actions
