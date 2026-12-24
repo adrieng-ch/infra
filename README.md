@@ -36,5 +36,6 @@ On an empty cluster, first create the two secrets that can't come from Vaultward
 - **Secrets** never go in git. Each one is an `ExternalSecret` that names its Vaultwarden item in a comment.
 - **Versions** are always pinned: chart versions in `bootstrap.sh`, image tags or digests in manifests. Renovate opens the bump PRs.
 - **NetworkPolicies:** each platform namespace denies ingress by default and allows only what it serves ([02](docs/02-platform-services.md), section 6).
+- **Public hostnames:** cloudflared runs only in the cluster (never as a service on the node), and the tunnel routes every hostname to Traefik, which picks the app by Ingress `host:`. Other tunnels share `adrieng.ch`, so each app needs its own proxied CNAME to this tunnel ([01](docs/01-kubernetes.md), 4.2).
 - **Tailnet-only access** goes through the Tailscale operator with a `tag:k8s-*` tag, never a NodePort or a public hostname.
 - **CI** (`.github/workflows/validate.yaml`) builds every kustomization, validates it with kubeconform, and runs shellcheck on the scripts. It never deploys: Flux applies `clusters/` and the apps it manages, and `platform/` stays a manual `bootstrap.sh` run.

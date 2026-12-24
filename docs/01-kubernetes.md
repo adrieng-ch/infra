@@ -190,16 +190,20 @@ kubectl -n kube-system get svc traefik    # TYPE ClusterIP, port 80 and 443
 
 ## 4. Cloudflare Tunnel
 
-One tunnel with a wildcard route sends every `*.example.com` request to Traefik. After this, publishing a new app only takes an Ingress object. You never touch DNS again.
+One tunnel with a wildcard route sends every `*.example.com` request to Traefik, and Traefik picks the app by `Host` header. If this tunnel owns the zone's wildcard DNS record, publishing a new app only takes an Ingress object. If other tunnels share the zone, each app also needs its own DNS record (4.2).
 
 **4.1 Create the tunnel (dashboard)**
 
 1. Zero Trust dashboard → **Networks → Tunnels → Create a tunnel** → type **Cloudflared** → name it `homelab`.
-2. On the install screen, copy the long token after `--token` (starts with `eyJ`). Don't run the install command shown; the cluster will run cloudflared.
+2. On the install screen, copy the long token after `--token` (starts with `eyJ`). Don't run the install command shown; the cluster will run cloudflared. A connector installed on the node joins the same tunnel and gets a share of the traffic, but it can't resolve `*.svc.cluster.local`, so every request it handles returns a 502 (see 4.3).
 3. Add a **public hostname** (published application route): subdomain `*`, domain `example.com`, service type `HTTP`, URL `traefik.kube-system.svc.cluster.local:80`.
 4. Repeat with an empty subdomain if you also want the apex `example.com` routed.
 
-**4.2 Wildcard DNS.** Go to **DNS → Records** and confirm that a proxied `CNAME * → <TUNNEL_ID>.cfargotunnel.com` exists. If the dashboard didn't create it, add it yourself; the tunnel ID is shown on the tunnel's overview page. Universal SSL covers only **one** level, so `app.example.com` works but `app.dev.example.com` does not without an Advanced Certificate.
+**4.2 Wildcard DNS.** Go to **DNS → Records** and confirm that a proxied `CNAME * → <TUNNEL_ID>.cfargotunnel.com` exists. If the dashboard didn't create it, add it yourself; the tunnel ID is shown on the tunnel's overview page.
+
+The DNS record, not the tunnel's public-hostname route, decides which tunnel receives a hostname's traffic. A zone has only one `*` record, so if other tunnels also serve this domain, give each app on this cluster its own proxied `CNAME <app> → <TUNNEL_ID>.cfargotunnel.com`. A specific record always wins over the wildcard. The dashboard creates a record only when the name is free and never repoints an existing one, so after adding a hostname, check the record's target yourself, or run `cloudflared tunnel route dns --overwrite-dns homelab <app>.example.com`.
+
+Universal SSL covers only **one** level, so `app.example.com` works but `app.dev.example.com` does not without an Advanced Certificate.
 
 **4.3 Run cloudflared in the cluster.** Create manual secret 1:
 
@@ -255,7 +259,7 @@ kubectl apply -f platform/cloudflared/cloudflared.yaml
 kubectl -n cloudflared logs deploy/cloudflared | grep -i "registered tunnel connection"
 ```
 
-The tunnel's status in the dashboard should turn **Healthy**.
+The tunnel's status in the dashboard should turn **Healthy**. Its connector list must show only the `cloudflared-…` pod names. A connector named after the node (for example `kube-01`) means cloudflared is also running on the host, usually from the dashboard's install command. Remove it with `sudo systemctl disable --now cloudflared.service cloudflared-update.timer`.
 
 **4.4 Smoke test with whoami**
 
@@ -623,6 +627,9 @@ Keep the export off the server, and take a new one after you add secrets. A pass
 | ------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | Cloudflare error 1033                             | Tunnel not connected                                     | `kubectl -n cloudflared logs deploy/cloudflared`; wrong token → recreate the secret                    |
 | Cloudflare 502                                    | cloudflared can't reach Traefik                          | Route URL must be `traefik.kube-system.svc.cluster.local:80`; `kubectl -n kube-system get svc traefik` |
+| Cloudflare 502, pods' cloudflared logs no errors  | A connector outside the cluster (on the node) got the request | Tunnel's connector list: only `cloudflared-…` pods allowed; disable the host's `cloudflared.service` (4.3) |
+| Hostname 502s or goes to the wrong app, other tunnels on the zone | DNS record points at another tunnel              | **DNS → Records**: CNAME must be `<TUNNEL_ID>.cfargotunnel.com` of this tunnel (4.2)                    |
+| `Could not resolve host` for a new app            | No DNS record and no wildcard for this tunnel            | Add a proxied CNAME to this tunnel (4.2)                                                                |
 | Traefik `404 page not found`                      | No Ingress matches the host                              | `host:` spelled exactly; `ingressClassName: traefik` set                                               |
 | SSL error on `a.b.example.com`                    | Universal SSL covers one level only                      | Use a single-level name, or buy an Advanced Certificate                                                |
 | `bitwarden-cli` logs HTTP 429 or login throttling | Too many requests to the hosted server                   | Keep the liveness probe at 600 s; don't set `refreshInterval` below `1h`                               |
