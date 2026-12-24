@@ -101,8 +101,8 @@ grafana:
     dashboards:
       searchNamespace: ALL
   resources:
-    requests: { cpu: 10m, memory: 128Mi }
-    limits: { memory: 256Mi }
+    requests: { cpu: 10m, memory: 256Mi }
+    limits: { memory: 512Mi }
 
 prometheusOperator:
   resources:
