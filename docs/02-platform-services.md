@@ -1,8 +1,8 @@
 # Platform services: Tailscale operator, Postgres, monitoring, upgrades
 
-_As of 2026-10-26_
+_As of 2026-12-25_
 
-This guide picks up after [01-kubernetes.md](01-kubernetes.md). The cluster then has the tunnel, Traefik and ESO; this guide adds the shared services apps build on: tailnet-only access to cluster Services, a shared Postgres with backups, monitoring with alerts to Discord, and k3s upgrades. All of them are installed by `./bootstrap.sh`; this guide explains what each step needs from you and how to use the result.
+This guide picks up after [01-kubernetes.md](01-kubernetes.md). The cluster then has the tunnel, Traefik and ESO; this guide adds the shared services apps build on: tailnet-only access to cluster Services, a shared Postgres with backups, monitoring with alerts to Discord, and k3s upgrades. Flux installs all of them from `platform/` (`clusters/kube-01/platform.yaml` sets the order); this guide explains what each one needs from you and how to use the result.
 
 | Component                 | What it gives you                                                 | Namespace      | In this repo                  |
 | ------------------------- | ----------------------------------------------------------------- | -------------- | ----------------------------- |
@@ -13,9 +13,9 @@ This guide picks up after [01-kubernetes.md](01-kubernetes.md). The cluster then
 | kube-prometheus-stack     | Prometheus, Alertmanager → Discord, Grafana on the tailnet        | monitoring     | `platform/monitoring`         |
 | system-upgrade-controller | k3s upgrades from a version number in git                         | system-upgrade | `platform/system-upgrade`     |
 
-## 1. Before you run bootstrap.sh
+## 1. Before Flux installs them
 
-Everything below comes from Vaultwarden through ESO, except two values that live in the repo. Create these first; `bootstrap.sh` stops at the first one it can't find.
+Everything below comes from Vaultwarden through ESO, except two values that live in the repo. Create these first; a component whose item is missing stays not ready, and Flux reports it in `flux get kustomizations` and on Discord.
 
 **1.1 Vaultwarden items** (readable by the ESO service account, 5.1 in the previous guide)
 
@@ -40,11 +40,11 @@ The items are looked up **by name**, so each name must match exactly one item th
 - [healthchecks.io](https://healthchecks.io): create a check with a **1-minute period and 10-minute grace**, and copy its ping URL into `healthchecks_url`. Alertmanager pings it every minute through the always-firing `Watchdog` alert. When the pings stop, healthchecks.io emails you. That is how you hear about the cluster being down even though the cluster sends the alerts.
 - Cloudflare: Zero Trust → **Settings → Notifications → Add**, type **Tunnel health alert**, for the `homelab` tunnel. It covers the case where the whole node is gone, which no in-cluster alert can.
 
-**1.5 Run it**
+**1.5 Run it.** On a new cluster, `./bootstrap.sh` installs Flux and Flux does the rest. Follow it with:
 
 ```bash
-./bootstrap.sh              # all steps, in order; safe to re-run
-./bootstrap.sh monitoring   # or just one step
+flux get kustomizations --watch   # each component turns Ready in dependency order
+flux get helmreleases -A          # the charts
 ```
 
 ## 2. Tailscale operator
@@ -137,15 +137,11 @@ kubectl -n <namespace> run nettest --rm -it --image=busybox --restart=Never -- w
 
 ## 7. Upgrades
 
-**Charts, images, k3s.** Renovate opens pull requests on Saturday mornings for chart versions in `bootstrap.sh`, image tags and digests, the Bitwarden CLI, the Postgres minor version, and the k3s version. Install the [Renovate GitHub app](https://github.com/apps/renovate) on the repo once. After merging, apply the change:
+**Charts, images, k3s.** Renovate opens pull requests on Saturday mornings for chart versions in the `helmrelease.yaml` files, image tags and digests, Flux itself, the Bitwarden CLI, the Postgres minor version, and the k3s version. Install the [Renovate GitHub app](https://github.com/apps/renovate) on the repo once. Merging is deploying: Flux applies the change within a few minutes. Watch it with `flux get helmreleases -A` or `flux get kustomizations`.
 
-| Change in                           | Apply with                                              |
-| ----------------------------------- | ------------------------------------------------------- |
-| `bootstrap.sh` chart version        | `./bootstrap.sh <step>`                                 |
-| a manifest under `platform/`        | `kubectl apply -k platform/<component>`                 |
-| `platform/system-upgrade/plan.yaml` | take a k3s backup, then `./bootstrap.sh system-upgrade` |
+A k3s bump upgrades the node as soon as it's merged. The nightly k3s backup covers it; for a minor version, take one by hand first (`sudo systemctl start k3s-backup` on the node).
 
-**k3s.** The system-upgrade-controller compares the node's version with `version:` in `plan.yaml`. If they differ, it cordons the node and runs the k3s upgrade image, which swaps the binary and restarts k3s. Pods keep running, and the API is unavailable for about a minute. `bootstrap.sh` refuses a Plan version that is older than the node's (that would be a downgrade) or that skips a Kubernetes minor version. Watch the upgrade with:
+**k3s.** The system-upgrade-controller compares the node's version with `version:` in `plan.yaml`. If they differ, it cordons the node and runs the k3s upgrade image, which swaps the binary and restarts k3s. Pods keep running, and the API is unavailable for about a minute. CI refuses a Plan version that is older than main's (that would be a downgrade) or that skips a Kubernetes minor version. Watch the upgrade with:
 
 ```bash
 kubectl -n system-upgrade get plans,jobs

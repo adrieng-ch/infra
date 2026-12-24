@@ -1,4 +1,4 @@
-# Helm values for cnpg/cloudnative-pg (version pinned in bootstrap.sh).
+# Helm values for cnpg/cloudnative-pg (version pinned in helmrelease.yaml).
 monitoring:
   podMonitorEnabled: true
   grafanaDashboard:

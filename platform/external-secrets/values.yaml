@@ -1,4 +1,4 @@
-# Helm values for external-secrets/external-secrets (version pinned in bootstrap.sh).
+# Helm values for external-secrets/external-secrets (version pinned in helmrelease.yaml).
 installCRDs: true
 
 metrics:

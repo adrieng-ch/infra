@@ -1,7 +1,7 @@
 # Helm values for prometheus-community/kube-prometheus-stack (version pinned in
 # bootstrap.sh), sized for one 4 GB k3s node.
 crds:
-  enabled: false # installed separately by bootstrap.sh (prometheus-operator-crds)
+  enabled: false # installed separately, platform/crds
 
 # k3s runs these inside the k3s process; they can't be scraped as separate jobs.
 kubeControllerManager: { enabled: false }

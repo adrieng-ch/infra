@@ -1,4 +1,4 @@
-# Helm values for tailscale/tailscale-operator (version pinned in bootstrap.sh).
+# Helm values for tailscale/tailscale-operator (version pinned in helmrelease.yaml).
 # No oauth.* values: the chart then reads the operator-oauth Secret, which ESO
 # writes from Vaultwarden (operator-oauth.yaml).
 operatorConfig:

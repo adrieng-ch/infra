@@ -1,4 +1,4 @@
-# Helm values for jetstack/cert-manager (version pinned in bootstrap.sh).
+# Helm values for jetstack/cert-manager (version pinned in helmrelease.yaml).
 # Only used internally, for the mTLS certificates between the CloudNativePG
 # operator and its Barman Cloud plugin; public TLS stays at Cloudflare's edge.
 crds:

@@ -6,19 +6,14 @@
   "kubernetes": {
     "managerFilePatterns": ["/^platform/.+\\.yaml$/", "/^apps/.+\\.yaml$/"]
   },
+  "flux": {
+    "managerFilePatterns": ["/(^|/)gotk-components\\.ya?ml$/", "/^platform/.+\\.yaml$/", "/^clusters/.+\\.yaml$/"]
+  },
   "customManagers": [
-    {
-      "description": "Helm chart versions in bootstrap.sh",
-      "customType": "regex",
-      "managerFilePatterns": ["/^bootstrap\\.sh$/"],
-      "matchStrings": [
-        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+) registryUrl=(?<registryUrl>\\S+)\\n\\w+=(?<currentValue>\\S+)"
-      ]
-    },
     {
       "description": "Bitwarden CLI installed from npm by the bitwarden-cli init container",
       "customType": "regex",
-      "managerFilePatterns": ["/^platform/external-secrets/bitwarden-cli\\.yaml$/"],
+      "managerFilePatterns": ["/^platform/external-secrets/stores/bitwarden-cli\\.yaml$/"],
       "matchStrings": ["\"@bitwarden/cli@(?<currentValue>[^\"]+)\""],
       "datasourceTemplate": "npm",
       "depNameTemplate": "@bitwarden/cli"
@@ -62,7 +57,7 @@
       "enabled": false
     },
     {
-      "description": "One Kubernetes minor at a time; bootstrap.sh refuses bigger jumps",
+      "description": "One Kubernetes minor at a time; CI refuses bigger jumps",
       "matchDepNames": ["k3s-io/k3s"],
       "separateMinorPatch": true,
       "separateMultipleMinor": true

@@ -5,5 +5,7 @@ kind: Kustomization
 resources:
   - flux-system
   - sync.yaml
+  - helm-repositories.yaml
+  - platform.yaml
   - apps.yaml
   - notifications.yaml

@@ -1,7 +1,7 @@
 # k3s upgrades through Rancher's system-upgrade-controller: change `version` in
-# plan.yaml (Renovate opens the PR), apply, and the controller upgrades the node
-# in place. bootstrap.sh refuses a version that is older than the node's or that
-# skips a Kubernetes minor version.
+# plan.yaml (Renovate opens the PR), merge, and once Flux applies it the
+# controller upgrades the node in place. CI refuses a version that is older than
+# main's or that skips a Kubernetes minor version.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 

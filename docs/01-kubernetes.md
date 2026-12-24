@@ -326,7 +326,7 @@ You don't run Vaultwarden: the secrets live in an account on the hosted instance
 
 Install ESO with Helm, including its CRDs. Use a chart new enough to serve the `external-secrets.io/v1` API, which every manifest below uses.
 
-**In this repo, `./bootstrap.sh external-secrets` does steps 6 and 7 for you**, with the chart version and values pinned in the repo (`platform/external-secrets/values.yaml`). The commands below show what it runs.
+**In this repo, Flux does steps 6 and 7 for you**, with the chart version and values pinned in the repo (`platform/external-secrets/helmrelease.yaml`, `values.yaml`). The commands below show the equivalent by hand.
 
 ```bash
 helm repo add external-secrets https://charts.external-secrets.io
@@ -489,7 +489,7 @@ spec:
 ```
 
 ```bash
-kubectl apply -f platform/external-secrets/bitwarden-cli.yaml
+kubectl apply -f platform/external-secrets/stores/bitwarden-cli.yaml
 kubectl -n external-secrets logs deploy/bitwarden-cli -c install-bw    # "added N packages"
 kubectl -n external-secrets logs deploy/bitwarden-cli                  # "Listening on all:8087" or similar
 ```
@@ -534,7 +534,7 @@ spec:
 ```
 
 ```bash
-kubectl apply -f platform/external-secrets/cluster-secret-stores.yaml
+kubectl apply -f platform/external-secrets/stores/cluster-secret-stores.yaml
 kubectl get clustersecretstores    # STATUS Valid, READY True
 ```
 

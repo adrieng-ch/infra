@@ -1,7 +1,4 @@
-# The operator itself is installed with Helm by bootstrap.sh (values.yaml), after
-# ESO has written the operator-oauth Secret.
-#
-# It joins the tailnet as `tailscale-operator` (tag:k8s-operator) and gives every
+# The operator joins the tailnet as `tailscale-operator` (tag:k8s-operator) and gives every
 # Service annotated `tailscale.com/expose: "true"` its own tailnet device. The
 # tailnet policy it needs is in docs/02-platform-services.md.
 #
@@ -14,3 +11,13 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - operator-oauth.yaml
+  - helmrelease.yaml
+
+configMapGenerator:
+  - name: tailscale-operator-values
+    namespace: tailscale
+    files: [values.yaml]
+generatorOptions:
+  disableNameSuffixHash: true
+  labels:
+    reconcile.fluxcd.io/watch: Enabled # values changes upgrade the release right away

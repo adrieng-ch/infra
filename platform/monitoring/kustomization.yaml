@@ -1,9 +1,18 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
-# kube-prometheus-stack itself is installed with Helm by bootstrap.sh (values.yaml).
+# The namespace and the CRDs come first, from platform/crds.
 resources:
-  - namespace.yaml
   - networkpolicy.yaml
   - secrets.yaml
   - rules.yaml
+  - helmrelease.yaml
+
+configMapGenerator:
+  - name: kube-prometheus-stack-values
+    namespace: monitoring
+    files: [values.yaml]
+generatorOptions:
+  disableNameSuffixHash: true
+  labels:
+    reconcile.fluxcd.io/watch: Enabled # values changes upgrade the release right away

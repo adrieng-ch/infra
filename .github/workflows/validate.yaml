@@ -47,6 +47,28 @@ jobs:
             exit 1
           fi
 
+  k3s-plan:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: No k3s downgrade, no skipped minor
+        run: |
+          set -euo pipefail
+          version() { awk '$1 == "version:" { print $2 }'; }
+          old=$(git show "origin/$GITHUB_BASE_REF:platform/system-upgrade/plan.yaml" | version)
+          new=$(version < platform/system-upgrade/plan.yaml)
+          if [[ $(printf '%s\n%s\n' "$old" "$new" | sort -V | head -n1) != "$old" ]]; then
+            echo "plan.yaml goes from $old down to $new: k3s can't be downgraded" >&2
+            exit 1
+          fi
+          if (($(cut -d. -f2 <<<"$new") > $(cut -d. -f2 <<<"$old") + 1)); then
+            echo "plan.yaml goes from $old to $new, skipping a minor: upgrade one minor at a time" >&2
+            exit 1
+          fi
+
   scripts:
     runs-on: ubuntu-latest
     steps:

@@ -1,8 +1,8 @@
 # Flux: deploying apps from this repo
 
-_As of 2026-12-24_
+_As of 2026-12-25_
 
-Flux runs in the cluster, watches the `main` branch of this repo and applies what it says. It manages itself and every app (`cube-db`, `wca`, `lauzhack`); `platform/` is still applied with `bootstrap.sh`.
+Flux runs in the cluster, watches the `main` branch of this repo and applies what it says. It manages itself, the platform (`platform/`, Helm charts included) and every app (`cube-db`, `wca`, `lauzhack`).
 
 ## 1. How a deploy works
 
@@ -12,13 +12,16 @@ Flux runs in the cluster, watches the `main` branch of this repo and applies wha
 
 App repos need no cluster login. Because Flux commits here too, run `git pull` before you push.
 
-| Path                            | What it is                                           |
-| ------------------------------- | ---------------------------------------------------- |
-| `clusters/kube-01/flux-system/` | Flux's controllers, generated; Renovate updates them |
-| `clusters/kube-01/sync.yaml`    | this repo as the source, and the tag-committing job  |
-| `clusters/kube-01/apps.yaml`    | one entry per app that Flux deploys                  |
-| `clusters/kube-01/notifications.yaml` | Flux errors to Discord                         |
-| `apps/<app>/`                   | the app's manifests                                  |
+| Path                                      | What it is                                                                             |
+| ----------------------------------------- | -------------------------------------------------------------------------------------- |
+| `clusters/kube-01/flux-system/`           | Flux's controllers, generated; Renovate updates them                                   |
+| `clusters/kube-01/sync.yaml`              | this repo as the source, and the tag-committing job                                    |
+| `clusters/kube-01/platform.yaml`          | one entry per platform component, in dependency order                                  |
+| `clusters/kube-01/helm-repositories.yaml` | where the platform's Helm charts come from                                             |
+| `clusters/kube-01/apps.yaml`              | one entry per app that Flux deploys                                                    |
+| `clusters/kube-01/notifications.yaml`     | Flux errors to Discord                                                                 |
+| `platform/<component>/`                   | its manifests; a `helmrelease.yaml` pins its chart version, `values.yaml` its settings |
+| `apps/<app>/`                             | the app's manifests                                                                    |
 
 ## 2. Install, or reinstall on a new cluster
 
@@ -29,7 +32,7 @@ kubectl apply --server-side -k clusters/kube-01/flux-system
 flux create secret git flux-system --url=ssh://git@github.com/adrieng-ch/infra
 kubectl -n flux-system get secret flux-system -o jsonpath='{.data.identity\.pub}' | base64 -d > flux.pub
 gh repo deploy-key add flux.pub --repo adrieng-ch/infra --title flux-kube-01 --allow-write && rm flux.pub
-./bootstrap.sh flux
+./bootstrap.sh
 ```
 
 Delete the old cluster's key from the repo's settings.

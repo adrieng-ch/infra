@@ -1,4 +1,4 @@
-# Helm values for cnpg/plugin-barman-cloud (version pinned in bootstrap.sh).
+# Helm values for cnpg/plugin-barman-cloud (version pinned in helmrelease.yaml).
 # Must live in the operator's namespace (cnpg-system). Needs cert-manager: the
 # chart issues the mTLS certificates the operator and plugin talk over.
 resources:

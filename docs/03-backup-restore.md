@@ -20,7 +20,7 @@ Not backed up: Prometheus history (7 days, rebuilt from scratch) and the cloudfl
 
 - **One app's data is wrong** (bad migration, deleted rows): restore Postgres to a point in time, into a **separate** cluster, and copy the data back (section 3.2).
 - **The Postgres volume is gone or corrupt, but the node is fine**: restore `db-postgres` in place (section 3.1).
-- **The node is gone** (new VPS): rebuild from git with `bootstrap.sh`, then restore Postgres (section 6). You don't need the k3s backup for this.
+- **The node is gone** (new VPS): rebuild from git with `bootstrap.sh` and Flux, then restore Postgres (section 6). You don't need the k3s backup for this.
 - **The k3s datastore is broken, but the disk is fine** (for example a bad apply that deleted objects, or a corrupt `state.db`): restore the k3s datastore (section 5).
 
 ## 3. Restore Postgres
@@ -171,14 +171,14 @@ sudo k3s kubectl get pods -A             # workloads come back as of the backup
 sudo rm -rf /tmp/k3s-restore
 ```
 
-Objects created after the backup are gone. Re-run `./bootstrap.sh` to re-apply everything in git on top.
+Objects created after the backup are gone. Flux re-applies everything in git on top within minutes; `flux reconcile kustomization flux-system --with-source` does it now.
 
 ## 6. The node is gone
 
 1. **New server:** follow [00-server-from-scratch.md](00-server-from-scratch.md) and [01-kubernetes.md](01-kubernetes.md) sections 1 and 2. Use the same hostname, so the tailnet name and the `tls-san` entries stay valid.
 2. **The two manual secrets**, from the break-glass kit: `cloudflared/tunnel-token` (01, 4.3) and `external-secrets/bitwarden-cli` (01, 7.1).
 3. **Postgres:** add the `bootstrap.recovery` block from 3.1 to `postgres-cluster.yaml` **before** bootstrapping, so the new cluster is created from the backups instead of empty.
-4. **`./bootstrap.sh`**. Its `flux` step needs the new cluster's deploy key first ([04-flux.md](04-flux.md), section 2); Flux then deploys every app from `apps/`.
+4. **`./bootstrap.sh`**. It needs the new cluster's deploy key first ([04-flux.md](04-flux.md), section 2). Flux then brings up the platform in order and deploys every app from `apps/`; follow it with `flux get kustomizations --watch`.
 5. **Node backups:** reinstall the k3s backup timer (`node/k3s-backup/README.md`).
 
 The new node joins the tailnet as a new device. Delete the old `kube-01` entry in the Tailscale admin console first, so the new one gets the same name.

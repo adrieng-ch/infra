@@ -1,0 +1,8 @@
+# The Prometheus Operator CRDs, which most components' monitors need, and the
+# monitoring namespace their release lives in.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - monitoring-namespace.yaml
+  - helmrelease.yaml
