@@ -47,6 +47,48 @@ jobs:
             exit 1
           fi
 
+  # Comments on the PR with what changes in each kustomization's output, so a
+  # bump shows what Flux would apply. Chart bumps show as the version line only.
+  diff:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install kustomize
+        run: |
+          mkdir -p "$HOME/bin"
+          curl -fsSL "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2F${KUSTOMIZE_VERSION}/kustomize_${KUSTOMIZE_VERSION}_linux_amd64.tar.gz" | tar -xz -C "$HOME/bin"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+      - name: Diff against the base branch
+        run: |
+          set -euo pipefail
+          git worktree add -q /tmp/base "origin/$GITHUB_BASE_REF"
+          build() { if [[ -d $1 ]]; then kustomize build "$1"; fi; }  # a folder missing on one side diffs as empty
+          : > diff.txt
+          for dir in $( (cd /tmp/base && ls -d platform/*/ platform/external-secrets/stores/ apps/*/ clusters/*/; ls -d platform/*/ platform/external-secrets/stores/ apps/*/ clusters/*/) | sort -u); do
+            diff -u --label "main:$dir" --label "pr:$dir" <(cd /tmp/base && build "$dir") <(build "$dir") >> diff.txt || true
+          done
+          {
+            echo "### What Flux would change"
+            if [[ -s diff.txt ]]; then
+              echo '```diff'
+              head -c 60000 diff.txt
+              echo '```'
+              if (($(wc -c < diff.txt) > 60000)); then echo "_Truncated; run the build locally for the rest._"; fi
+            else
+              echo "No change to any manifest."
+            fi
+          } > comment.md
+      - name: Comment on the PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr comment "${{ github.event.pull_request.number }}" --body-file comment.md --edit-last --create-if-none
+
   k3s-plan:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
