@@ -44,7 +44,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: apps-web
-          image: ghcr.io/link1183/wca-frontend:latest # {"$imagepolicy": "flux-system:wca-frontend"}
+          image: ghcr.io/adrieng-ch/wca-frontend:6-f5e03a3 # {"$imagepolicy": "flux-system:wca-frontend"}
           imagePullPolicy: Always
           envFrom:
             - configMapRef:
