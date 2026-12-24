@@ -30,7 +30,7 @@ jobs:
       - name: Build and validate every kustomization
         run: |
           set -euo pipefail
-          for dir in . platform/* apps/*; do
+          for dir in . platform/* apps/* clusters/*; do
             echo "::group::$dir"
             kustomize build "$dir" | kubeconform -strict -summary \
               -kubernetes-version "$KUBERNETES_VERSION" \

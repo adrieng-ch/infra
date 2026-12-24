@@ -17,4 +17,4 @@ resources:
   - platform/system-upgrade
   - apps/wca
   - apps/lauzhack
-  - apps/cube-db
+  - clusters/kube-01 # Flux, which applies apps/cube-db itself

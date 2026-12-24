@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cube-db
+  annotations:
+    # Flux never deletes the namespace, even if this file goes away.
+    kustomize.toolkit.fluxcd.io/prune: disabled
+  labels:
+    # ESO copies the shared GHCR pull secret (`ghcr-secret`) into this namespace.
+    ghcr-pull: "true"
+    # Allowed through the shared Postgres's NetworkPolicy (platform/databases).
+    postgres-access: "true"

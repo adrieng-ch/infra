@@ -1,5 +1,13 @@
+# cube-db (solve database + statistics) and the cstimer fork in front of it.
+# Applied by Flux: clusters/kube-01/apps.yaml
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 resources:
-  - github-deployer.yaml
+  - namespace.yaml
+  - external-secret.yaml
+  - cube-db.yaml
+  - cstimer.yaml
+  - ingress.yaml
+  - images.yaml
+  - github-deployer.yaml # until both repos stop deploying from GitHub Actions

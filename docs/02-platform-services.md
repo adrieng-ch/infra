@@ -91,7 +91,7 @@ Restoring, and testing a restore, is in [03-backup-restore.md](03-backup-restore
 
 The app's own repo labels its namespace `postgres-access: "true"` (and `ghcr-pull: "true"` for private images). It builds its `DATABASE_URL` from the same Vaultwarden item, so the password lives in exactly one place.
 
-**4.2 Its deploy account.** Copy `apps/wca` to `apps/<app>`, replace the namespace everywhere, and add the directory to the root `kustomization.yaml`. After the app repo has created the namespace, run `./bootstrap.sh apps`. Then build the GitHub repo's `KUBECONFIG` secret from the token:
+**4.2 Its deployment.** New apps deploy with Flux: see [04-flux.md](04-flux.md), section 4. The rest of this section is for apps that still deploy from GitHub Actions (`wca`, `lauzhack`). Copy `apps/wca` to `apps/<app>`, replace the namespace everywhere, and add the directory to the root `kustomization.yaml`. After the app repo has created the namespace, run `./bootstrap.sh apps`. Then build the GitHub repo's `KUBECONFIG` secret from the token:
 
 ```bash
 NS=<app>

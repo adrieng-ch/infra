@@ -51,6 +51,11 @@
   ],
   "packageRules": [
     {
+      "description": "Our own images: Flux writes their tags (apps/*/images.yaml)",
+      "matchPackageNames": ["ghcr.io/adrieng-ch/**"],
+      "enabled": false
+    },
+    {
       "description": "Postgres major versions need a pg_upgrade or import, never a tag bump",
       "matchDepNames": ["ghcr.io/cloudnative-pg/postgresql"],
       "matchUpdateTypes": ["major"],

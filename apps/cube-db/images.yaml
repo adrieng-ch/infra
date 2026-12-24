@@ -1,0 +1,54 @@
+# Which image tags Flux deploys. CI in each repo pushes `<run number>-<commit>`;
+# the highest run number wins, and Flux writes it to the `$imagepolicy` markers in
+# cube-db.yaml and cstimer.yaml. `latest` doesn't match, so it is never picked.
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: cube-db
+  namespace: flux-system
+spec:
+  image: ghcr.io/adrieng-ch/cube-db
+  interval: 2m
+  secretRef:
+    name: ghcr-secret
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: cube-db
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: cube-db
+  filterTags:
+    pattern: '^(?P<run>[0-9]+)-[0-9a-f]{7}$'
+    extract: $run
+  policy:
+    numerical:
+      order: asc
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: cstimer
+  namespace: flux-system
+spec:
+  image: ghcr.io/adrieng-ch/cstimer
+  interval: 2m
+  secretRef:
+    name: ghcr-secret
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: cstimer
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: cstimer
+  filterTags:
+    pattern: '^(?P<run>[0-9]+)-[0-9a-f]{7}$'
+    extract: $run
+  policy:
+    numerical:
+      order: asc

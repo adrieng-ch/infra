@@ -1,0 +1,33 @@
+# Flux's controllers. gotk-components.yaml is generated (its header has the
+# version and components); Renovate updates it. Don't edit it by hand.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - gotk-components.yaml
+
+patches:
+  # ESO puts the `ghcr-secret` pull secret here, to list our private images' tags.
+  - target: { kind: Namespace, name: flux-system }
+    patch: |
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: flux-system
+        labels:
+          ghcr-pull: "true"
+  # Sized for one small node. Go's memory limit follows limits.memory.
+  - target: { kind: Deployment }
+    patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: all
+      spec:
+        template:
+          spec:
+            containers:
+              - name: manager
+                resources:
+                  requests: { cpu: 10m, memory: 32Mi }
+                  limits: { memory: 256Mi }

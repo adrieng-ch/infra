@@ -1,0 +1,56 @@
+# Flux: deploying apps from this repo
+
+_As of 2026-12-24_
+
+Flux runs in the cluster, watches the `main` branch of this repo and applies what it says. Today it manages itself and `cube-db`; `wca` and `lauzhack` still deploy from their own GitHub Actions, and `platform/` is still applied with `bootstrap.sh`.
+
+## 1. How a deploy works
+
+1. A push to an app repo builds an image tagged `<run number>-<commit>` and pushes it to GHCR.
+2. Flux checks GHCR every 2 minutes (`apps/<app>/images.yaml`), and within 5 minutes commits the newest tag to the line marked `$imagepolicy` in the app's manifest here.
+3. Flux applies the commit within a minute and waits for the rollout.
+
+App repos need no cluster login. Because Flux commits here too, run `git pull` before you push.
+
+| Path                              | What it is                                                     |
+| --------------------------------- | -------------------------------------------------------------- |
+| `clusters/kube-01/flux-system/`   | Flux's controllers, generated; Renovate updates them           |
+| `clusters/kube-01/sync.yaml`      | this repo as the source, and the tag-committing job            |
+| `clusters/kube-01/apps.yaml`      | one entry per app that Flux deploys                            |
+| `apps/<app>/`                     | the app's manifests                                            |
+
+## 2. Install, or reinstall on a new cluster
+
+Needs the [flux CLI](https://fluxcd.io/flux/installation/) and `gh`. Flux reads and writes this repo with a deploy key whose private half exists only in the cluster, so a new cluster gets a new key.
+
+```bash
+kubectl apply --server-side -k clusters/kube-01/flux-system
+flux create secret git flux-system --url=ssh://git@github.com/adrieng-ch/infra
+kubectl -n flux-system get secret flux-system -o jsonpath='{.data.identity\.pub}' | base64 -d > flux.pub
+gh repo deploy-key add flux.pub --repo adrieng-ch/infra --title flux-kube-01 --allow-write && rm flux.pub
+./bootstrap.sh flux
+```
+
+Delete the old cluster's key from the repo's settings.
+
+## 3. Everyday use
+
+```bash
+flux get all                                   # state of everything, with errors
+flux reconcile kustomization cube-db --with-source   # apply main now
+flux logs --level=error
+kubectl kustomize apps/cube-db | kubectl diff -f -   # what a change would do
+```
+
+- **Change a setting:** edit the manifest and push. Flux reverts changes made by hand with `kubectl`.
+- **Roll back:** run `flux suspend image update apps` first, or Flux writes the newest tag again. This pauses new versions of every app. Then `git revert` the "Deploy new images" commit and push. Once a fixed image is built, run `flux resume image update apps`.
+- **Pause Flux for one app** while you debug by hand: `flux suspend kustomization cube-db`, then `flux resume`.
+
+A failed deploy shows in `flux get all`. Nothing sends an alert yet.
+
+## 4. Adding an app
+
+1. Set up its database ([02-platform-services.md](02-platform-services.md), 4.1).
+2. Put its manifests in `apps/<app>/`, with an `images.yaml` like cube-db's and an `$imagepolicy` marker on each image line. Label its namespace `ghcr-pull: "true"`.
+3. Make its CI push `<run number>-<commit>` tags, as cube-db's does.
+4. Add it to `clusters/kube-01/apps.yaml`.
