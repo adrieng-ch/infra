@@ -11,7 +11,7 @@ this only covers the Kubernetes objects.
 On your laptop, create the age key pair. The private key never goes on the server:
 
 ```bash
-age-keygen -o k3s-backup.agekey      # prints "Public key: age1..."
+age-keygen -pq=false -o k3s-backup.agekey   # classic key: Debian's age can't use the post-quantum default of age ≥1.4
 # store k3s-backup.agekey in your personal vault and the offline break-glass kit
 ```
 
