@@ -127,7 +127,11 @@ do_system-upgrade() {
   if (($(cut -d. -f2 <<<"$plan") > $(cut -d. -f2 <<<"$node") + 1)); then
     die "plan.yaml version $plan skips a minor version from $node: upgrade one minor at a time"
   fi
-  kubectl apply -k platform/system-upgrade
+  # The Plan CRD is in the same kustomization; on a first install the Plan fails until it exists.
+  kubectl apply -k platform/system-upgrade || {
+    kubectl wait --for=condition=Established crd/plans.upgrade.cattle.io --timeout=60s
+    kubectl apply -k platform/system-upgrade
+  }
 }
 
 do_flux() {
