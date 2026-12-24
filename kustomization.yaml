@@ -15,6 +15,4 @@ resources:
   - platform/databases
   - platform/monitoring
   - platform/system-upgrade
-  - apps/wca
-  - apps/lauzhack
-  - clusters/kube-01 # Flux, which applies apps/cube-db itself
+  - clusters/kube-01 # Flux, which applies apps/ itself

@@ -1,0 +1,19 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: apps-web-ingress
+  namespace: wca
+spec:
+  # k3s's bundled Traefik; the cloudflared wildcard route sends *.adrieng.ch here.
+  ingressClassName: traefik
+  rules:
+    - host: wca.adrieng.ch
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: apps-web
+                port:
+                  number: 80

@@ -2,7 +2,7 @@
 
 _As of 2026-12-24_
 
-Flux runs in the cluster, watches the `main` branch of this repo and applies what it says. Today it manages itself and `cube-db`; `wca` and `lauzhack` still deploy from their own GitHub Actions, and `platform/` is still applied with `bootstrap.sh`.
+Flux runs in the cluster, watches the `main` branch of this repo and applies what it says. It manages itself and every app (`cube-db`, `wca`, `lauzhack`); `platform/` is still applied with `bootstrap.sh`.
 
 ## 1. How a deploy works
 
@@ -17,6 +17,7 @@ App repos need no cluster login. Because Flux commits here too, run `git pull` b
 | `clusters/kube-01/flux-system/` | Flux's controllers, generated; Renovate updates them |
 | `clusters/kube-01/sync.yaml`    | this repo as the source, and the tag-committing job  |
 | `clusters/kube-01/apps.yaml`    | one entry per app that Flux deploys                  |
+| `clusters/kube-01/notifications.yaml` | Flux errors to Discord                         |
 | `apps/<app>/`                   | the app's manifests                                  |
 
 ## 2. Install, or reinstall on a new cluster
@@ -46,7 +47,7 @@ kubectl kustomize apps/cube-db | kubectl diff -f -   # what a change would do
 - **Roll back:** run `flux suspend image update apps` first, or Flux writes the newest tag again. This pauses new versions of every app. Then `git revert` the "Deploy new images" commit and push. Once a fixed image is built, run `flux resume image update apps`.
 - **Pause Flux for one app** while you debug by hand: `flux suspend kustomization cube-db`, then `flux resume`.
 
-A failed deploy shows in `flux get all`. Nothing sends an alert yet.
+A failed deploy shows in `flux get all`, and Flux posts every error (an apply or rollout that fails, GHCR or GitHub unreachable, a tag it can't commit) to the Alertmanager Discord channel (`clusters/kube-01/notifications.yaml`).
 
 ## 4. Adding an app
 

@@ -1,0 +1,13 @@
+apiVersion: autoscaling/v1
+kind: HorizontalPodAutoscaler
+metadata:
+  name: apps-web-hpa
+  namespace: wca
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: apps-web
+  minReplicas: 1
+  maxReplicas: 2 # one 4 GB node; each web pod may use up to 1Gi
+  targetCPUUtilizationPercentage: 70

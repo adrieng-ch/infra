@@ -14,3 +14,35 @@ spec:
   timeout: 3m
   prune: true
   wait: true
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: wca
+  namespace: flux-system
+spec:
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  path: ./apps/wca
+  interval: 10m
+  retryInterval: 2m
+  timeout: 3m
+  prune: true
+  wait: true
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: lauzhack
+  namespace: flux-system
+spec:
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  path: ./apps/lauzhack
+  interval: 10m
+  retryInterval: 2m
+  timeout: 3m
+  prune: true
+  wait: true

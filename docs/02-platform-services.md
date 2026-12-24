@@ -89,40 +89,9 @@ Restoring, and testing a restore, is in [03-backup-restore.md](03-backup-restore
 2. In `postgres-credentials.yaml`, a copy of the `db-wca-credentials` ExternalSecret.
 3. In `postgres-cluster.yaml`, a role under `managed.roles`, plus a `Database` object.
 
-The app's own repo labels its namespace `postgres-access: "true"` (and `ghcr-pull: "true"` for private images). It builds its `DATABASE_URL` from the same Vaultwarden item, so the password lives in exactly one place.
+Its namespace (`apps/<app>/namespace.yaml`) is labelled `postgres-access: "true"` (and `ghcr-pull: "true"` for private images). It builds its `DATABASE_URL` from the same Vaultwarden item, so the password lives in exactly one place.
 
-**4.2 Its deployment.** New apps deploy with Flux: see [04-flux.md](04-flux.md), section 4. The rest of this section is for apps that still deploy from GitHub Actions (`wca`, `lauzhack`). Copy `apps/wca` to `apps/<app>`, replace the namespace everywhere, and add the directory to the root `kustomization.yaml`. After the app repo has created the namespace, run `./bootstrap.sh apps`. Then build the GitHub repo's `KUBECONFIG` secret from the token:
-
-```bash
-NS=<app>
-TOKEN=$(kubectl -n $NS get secret github-deployer-token -o jsonpath='{.data.token}' | base64 -d)
-CA=$(kubectl -n $NS get secret github-deployer-token -o jsonpath='{.data.ca\.crt}')
-cat <<EOF > kubeconfig-$NS.yaml
-apiVersion: v1
-kind: Config
-clusters:
-  - name: kube-01
-    cluster: { server: "https://kube-01.<tailnet>.ts.net:6443", certificate-authority-data: "$CA" }
-users:
-  - name: github-deployer
-    user: { token: "$TOKEN" }
-contexts:
-  - name: $NS
-    context: { cluster: kube-01, user: github-deployer, namespace: $NS }
-current-context: $NS
-EOF
-gh secret set KUBECONFIG --repo <owner>/<repo> < kubeconfig-$NS.yaml && rm kubeconfig-$NS.yaml
-```
-
-The workflow joins the tailnet as `tag:ci`, which may only reach port 6443 on `tag:server`.
-
-**4.3 Rotating a deploy token.** The token never expires on its own. Rotate it once a year, or immediately if the repo secret may have leaked: delete the Secret, and Kubernetes invalidates the old token right away.
-
-```bash
-kubectl -n <app> delete secret github-deployer-token
-./bootstrap.sh apps                    # recreates it; the token controller fills in a new token
-# then rebuild and upload KUBECONFIG as in 4.2
-```
+**4.2 Its deployment.** Every app deploys with Flux: see [04-flux.md](04-flux.md), section 4. App repos need no cluster access.
 
 ## 5. Monitoring and alerts
 

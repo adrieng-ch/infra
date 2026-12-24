@@ -1,0 +1,179 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: signage-sa
+  namespace: lauzhack
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: signage-config
+  namespace: lauzhack
+data:
+  PORT: "8080"
+  # Behind Cloudflare → cloudflared → Traefik: take the TV's address from
+  # X-Forwarded-For (its first entry is the client Cloudflare saw).
+  TRUST_PROXY: "1"
+  # All runtime data on the persistent volume, so a restart or redeploy keeps
+  # the config, the uploaded images and the history snapshots.
+  STATE_FILE: /data/state.json
+  UPLOAD_DIR: /data/uploads
+  BACKUP_DIR: /data/backups
+  # The event log (logstore.go): kept across restarts, for test runs.
+  LOG_DIR: /data/logs
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: signage-data
+  namespace: lauzhack
+  annotations:
+    # The uploads and state live here: Flux never deletes it.
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: signage
+  namespace: lauzhack
+spec:
+  # Pinned to 1: TV/admin WebSockets, the rotation state pushed to them and the
+  # state file all live in this one process. Recreate (not rolling) because the
+  # ReadWriteOnce volume can't be mounted by two pods at once.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: signage
+  template:
+    metadata:
+      labels:
+        app: signage
+    spec:
+      serviceAccountName: signage-sa
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: ghcr-secret
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: signage
+          image: ghcr.io/link1183/lauzhack-signage:latest # {"$imagepolicy": "flux-system:lauzhack-signage"}
+          imagePullPolicy: Always
+          envFrom:
+            - configMapRef:
+                name: signage-config
+            - secretRef:
+                name: signage-secret
+          ports:
+            - name: http
+              containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          resources:
+            requests:
+              memory: "64Mi"
+              cpu: "50m"
+            limits:
+              memory: "256Mi"
+              cpu: "250m"
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: signage-data
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: signage
+  namespace: lauzhack
+spec:
+  selector:
+    app: signage
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: signage-ingress
+  namespace: lauzhack
+spec:
+  podSelector:
+    matchLabels:
+      app: signage
+  policyTypes:
+    - Ingress
+  ingress:
+    # k3s's bundled Traefik (all public traffic arrives through it, via cloudflared)
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - protocol: TCP
+          port: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: signage-egress
+  namespace: lauzhack
+spec:
+  # The backend makes no outbound calls; DNS only.
+  podSelector:
+    matchLabels:
+      app: signage
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53

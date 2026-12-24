@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lauzhack
+  annotations:
+    # Flux never deletes the namespace, even if this file goes away.
+    kustomize.toolkit.fluxcd.io/prune: disabled
+  labels:
+    # ESO copies the shared GHCR pull secret (`ghcr-secret`) into this namespace.
+    ghcr-pull: "true"

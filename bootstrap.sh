@@ -27,7 +27,7 @@ BARMAN_CLOUD_VERSION=0.8.1
 # renovate: datasource=helm depName=kube-prometheus-stack registryUrl=https://prometheus-community.github.io/helm-charts
 KUBE_PROMETHEUS_STACK_VERSION=92.13.1
 
-STEPS=(traefik crds cert-manager external-secrets cloudflared tailscale cnpg databases monitoring system-upgrade flux apps)
+STEPS=(traefik crds cert-manager external-secrets cloudflared tailscale cnpg databases monitoring system-upgrade flux)
 
 step() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 die() { printf '\033[31merror:\033[0m %s\n' "$*" >&2; exit 1; }
@@ -136,20 +136,6 @@ do_flux() {
   kubectl -n flux-system wait --for=condition=Available deploy --all --timeout=5m
   require_secret flux-system flux-system "docs/04-flux.md, section 2"
   kubectl apply --server-side --force-conflicts -k clusters/kube-01
-}
-
-do_apps() {
-  # Deploy accounts of the apps that still deploy from GitHub Actions; Flux applies
-  # the others. The namespaces come from the app repos (k8s/base/namespace.yaml there).
-  local dir ns
-  for ns in wca lauzhack; do
-    dir=apps/$ns
-    if kubectl get namespace "$ns" >/dev/null 2>&1; then
-      kubectl apply -k "$dir"
-    else
-      printf 'skipping %s: namespace %s not created yet (apply it from the app repo)\n' "$dir" "$ns"
-    fi
-  done
 }
 
 kubectl get nodes >/dev/null 2>&1 ||

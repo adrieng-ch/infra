@@ -176,7 +176,7 @@ Objects created after the backup are gone. Re-run `./bootstrap.sh` to re-apply e
 1. **New server:** follow [00-server-from-scratch.md](00-server-from-scratch.md) and [01-kubernetes.md](01-kubernetes.md) sections 1 and 2. Use the same hostname, so the tailnet name and the `tls-san` entries stay valid.
 2. **The two manual secrets**, from the break-glass kit: `cloudflared/tunnel-token` (01, 4.3) and `external-secrets/bitwarden-cli` (01, 7.1).
 3. **Postgres:** add the `bootstrap.recovery` block from 3.1 to `postgres-cluster.yaml` **before** bootstrapping, so the new cluster is created from the backups instead of empty.
-4. **`./bootstrap.sh`**, then apply each app from its own repo, then `./bootstrap.sh apps`. Rebuild each app's `KUBECONFIG` secret (02, 4.2): the new cluster has a new CA and new tokens.
+4. **`./bootstrap.sh`**. Its `flux` step needs the new cluster's deploy key first ([04-flux.md](04-flux.md), section 2); Flux then deploys every app from `apps/`.
 5. **Node backups:** reinstall the k3s backup timer (`node/k3s-backup/README.md`).
 
 The new node joins the tailnet as a new device. Delete the old `kube-01` entry in the Tailscale admin console first, so the new one gets the same name.

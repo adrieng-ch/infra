@@ -1,0 +1,53 @@
+# Which image tags Flux deploys: the highest `<run number>-<commit>` tag CI pushed
+# (same scheme as apps/cube-db/images.yaml).
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: wca-backend
+  namespace: flux-system
+spec:
+  image: ghcr.io/adrieng-ch/wca-backend
+  interval: 2m
+  secretRef:
+    name: ghcr-secret
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: wca-backend
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: wca-backend
+  filterTags:
+    pattern: '^(?P<run>[0-9]+)-[0-9a-f]{7}$'
+    extract: $run
+  policy:
+    numerical:
+      order: asc
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: wca-frontend
+  namespace: flux-system
+spec:
+  image: ghcr.io/adrieng-ch/wca-frontend
+  interval: 2m
+  secretRef:
+    name: ghcr-secret
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: wca-frontend
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: wca-frontend
+  filterTags:
+    pattern: '^(?P<run>[0-9]+)-[0-9a-f]{7}$'
+    extract: $run
+  policy:
+    numerical:
+      order: asc

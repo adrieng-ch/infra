@@ -1,0 +1,23 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: signage-ingress
+  namespace: lauzhack
+  # No body-size or timeout annotations needed: Traefik doesn't cap request bodies
+  # (8MB uploads), and the server's 25 s pings keep WebSockets inside Cloudflare's
+  # 100 s idle limit.
+spec:
+  # k3s's bundled Traefik. The kube-01 tunnel routes this hostname here; it also
+  # needs a proxied CNAME to that tunnel (other tunnels share adrieng.ch).
+  ingressClassName: traefik
+  rules:
+    - host: lauzhack.adrieng.ch
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: signage
+                port:
+                  number: 80

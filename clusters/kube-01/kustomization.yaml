@@ -6,3 +6,4 @@ resources:
   - flux-system
   - sync.yaml
   - apps.yaml
+  - notifications.yaml

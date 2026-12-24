@@ -1,5 +1,11 @@
+# LauzHack event signage (TVs + admin), at lauzhack.adrieng.ch.
+# Applied by Flux: clusters/kube-01/apps.yaml
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 resources:
-  - github-deployer.yaml
+  - namespace.yaml
+  - external-secret.yaml
+  - signage.yaml
+  - ingress.yaml
+  - images.yaml

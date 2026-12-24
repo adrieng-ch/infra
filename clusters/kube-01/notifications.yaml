@@ -1,0 +1,54 @@
+# Flux failures (a deploy that doesn't apply or roll out, GHCR or git unreachable,
+# a tag that can't be committed) go to the same Discord channel as Alertmanager.
+#
+# Vaultwarden item `alertmanager`, field discord_webhook_url (platform/monitoring/secrets.yaml).
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: discord-webhook
+  namespace: flux-system
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: bitwarden-fields
+  target:
+    name: discord-webhook
+    creationPolicy: Owner
+  data:
+    - secretKey: address
+      remoteRef:
+        key: alertmanager
+        property: discord_webhook_url
+---
+apiVersion: notification.toolkit.fluxcd.io/v1
+kind: Provider
+metadata:
+  name: discord
+  namespace: flux-system
+spec:
+  type: discord
+  username: flux
+  secretRef:
+    name: discord-webhook
+---
+apiVersion: notification.toolkit.fluxcd.io/v1
+kind: Alert
+metadata:
+  name: flux-errors
+  namespace: flux-system
+spec:
+  providerRef:
+    name: discord
+  eventSeverity: error
+  eventSources:
+    - kind: GitRepository
+      name: "*"
+    - kind: Kustomization
+      name: "*"
+    - kind: ImageRepository
+      name: "*"
+    - kind: ImagePolicy
+      name: "*"
+    - kind: ImageUpdateAutomation
+      name: "*"

@@ -164,7 +164,6 @@ The server joins your tailnet as a **tagged** device (`tag:server`): its node ke
 {
   "tagOwners": {
     "tag:server": ["autogroup:admin"],
-    "tag:ci": ["autogroup:admin"],
     // the Tailscale Kubernetes operator (docs/02-platform-services.md) and the
     // devices it creates for exposed Services
     "tag:k8s-operator": ["autogroup:admin"],
@@ -182,8 +181,6 @@ The server joins your tailnet as a **tagged** device (`tag:server`): its node ke
       "dst": ["tag:server"],
       "ip": ["tcp:22", "tcp:6443"]
     },
-    // CI runners (GitHub Actions, tag:ci) may only reach the k8s API
-    { "src": ["tag:ci"], "dst": ["tag:server"], "ip": ["tcp:6443"] },
     // Postgres (postgres:5432) and Grafana (http://grafana) from your devices
     { "src": ["you@example.com"], "dst": ["tag:k8s-db"], "ip": ["tcp:5432"] },
     {

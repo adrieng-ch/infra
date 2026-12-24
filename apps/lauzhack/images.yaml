@@ -1,0 +1,27 @@
+# Which image tag Flux deploys: the highest `<run number>-<commit>` tag CI pushed
+# (same scheme as apps/cube-db/images.yaml).
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: lauzhack-signage
+  namespace: flux-system
+spec:
+  image: ghcr.io/adrieng-ch/lauzhack-signage
+  interval: 2m
+  secretRef:
+    name: ghcr-secret
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: lauzhack-signage
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: lauzhack-signage
+  filterTags:
+    pattern: '^(?P<run>[0-9]+)-[0-9a-f]{7}$'
+    extract: $run
+  policy:
+    numerical:
+      order: asc

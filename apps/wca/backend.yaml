@@ -1,0 +1,176 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: apps-backend-sa
+  namespace: wca
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: apps-backend-config
+  namespace: wca
+data:
+  ADDR: ":8080"
+  PUBLIC_URL: http://apps-backend:8080
+  WEB_URL: https://wca.adrieng.ch
+  WCA_ORIGIN: https://www.worldcubeassociation.org
+  WCA_SCOPE: "public manage_competitions"
+  WCA_REDIRECT_URI: https://wca.adrieng.ch/oauth/callback
+  WCIF_CACHE_DIR: /cache
+  LOG_LEVEL: info
+  LOG_FORMAT: json
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: apps-backend
+  namespace: wca
+spec:
+  # Pinned to 1: the SSE hub (internal/httpx/sse.go) is a per-process
+  # in-memory broadcaster, not backed by Postgres LISTEN/NOTIFY or similar.
+  # A second replica would silently split live updates across pods. No HPA/PDB
+  # for this deployment until the hub is made cross-process aware.
+  replicas: 1
+  selector:
+    matchLabels:
+      app: apps-backend
+  template:
+    metadata:
+      labels:
+        app: apps-backend
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+    spec:
+      serviceAccountName: apps-backend-sa
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: ghcr-secret
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: apps-backend
+          image: ghcr.io/link1183/wca-backend:latest # {"$imagepolicy": "flux-system:wca-backend"}
+          imagePullPolicy: Always
+          envFrom:
+            - configMapRef:
+                name: apps-backend-config
+            - secretRef:
+                name: apps-backend-secret
+          ports:
+            - name: http
+              containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "200m"
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: cache
+              mountPath: /cache
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: cache
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: apps-backend
+  namespace: wca
+spec:
+  selector:
+    app: apps-backend
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: apps-backend-ingress
+  namespace: wca
+spec:
+  podSelector:
+    matchLabels:
+      app: apps-backend
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: apps-web
+      ports:
+        - protocol: TCP
+          port: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: apps-backend-egress
+  namespace: wca
+spec:
+  podSelector:
+    matchLabels:
+      app: apps-backend
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: databases
+          podSelector:
+            matchLabels:
+              app: db-postgres
+      ports:
+        - protocol: TCP
+          port: 5432
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+      ports:
+        - protocol: TCP
+          port: 443
+        - protocol: TCP
+          port: 80
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
