@@ -6,7 +6,7 @@ This guide picks up after [01-kubernetes.md](01-kubernetes.md). The cluster then
 
 | Component                 | What it gives you                                                 | Namespace      | In this repo                  |
 | ------------------------- | ----------------------------------------------------------------- | -------------- | ----------------------------- |
-| Tailscale operator        | A tailnet device per annotated Service (`postgres`, `grafana`)    | tailscale      | `platform/tailscale-operator` |
+| Tailscale operator        | A tailnet device per annotated Service or Ingress (`postgres`, …) | tailscale      | `platform/tailscale-operator` |
 | cert-manager              | mTLS certificates between the CNPG operator and its backup plugin | cert-manager   | `platform/cert-manager`       |
 | CloudNativePG + Barman    | The `db-postgres` cluster, continuous backups to R2               | cnpg-system    | `platform/cnpg`               |
 | Shared Postgres           | One database and login role per app                               | databases      | `platform/databases`          |
@@ -59,7 +59,7 @@ metadata:
     tailscale.com/tags: tag:k8s-db # the tailnet policy decides who may connect
 ```
 
-The tailnet policy decides who reaches these devices. Nothing is published on the node or to the internet. In this repo the operator exposes `postgres` (`platform/databases/postgres-tailnet.yaml`) and `grafana` (`platform/monitoring/values.yaml`). The cube-db repo exposes `cstimer` with an Ingress of class `tailscale`, which also gets an HTTPS certificate; that needs **HTTPS Certificates** enabled once under **DNS** in the Tailscale admin console.
+The tailnet policy decides who reaches these devices. Nothing is published on the node or to the internet. In this repo the operator exposes `postgres` (`platform/databases/postgres-tailnet.yaml`). Web UIs use an Ingress of class `tailscale` instead, which also gets an HTTPS certificate: `grafana` (`platform/monitoring/values.yaml`) and, in the cube-db repo, `cstimer`; that needs **HTTPS Certificates** enabled once under **DNS** in the Tailscale admin console.
 
 The `tailscale` namespace has no default-deny NetworkPolicy. The proxies receive WireGuard packets directly from peers, and a policy would force those connections onto DERP relays. The namespaces behind the proxies (`databases`, `monitoring`) allow the `tailscale` namespace explicitly, and only on the exposed port.
 
@@ -96,7 +96,7 @@ Its namespace (`apps/<app>/namespace.yaml`) is labelled `postgres-access: "true"
 
 kube-prometheus-stack runs Prometheus (7 days or 4 GB of history), Alertmanager, Grafana, kube-state-metrics and node-exporter. Budget about 1 GB of memory for all of it; the requests and limits are in `values.yaml`. Prometheus picks up every `ServiceMonitor`, `PodMonitor` and `PrometheusRule` in the cluster, whatever its labels.
 
-**Grafana.** Open `http://grafana` from a device on the tailnet and log in with the `grafana-admin` item. Dashboards for Kubernetes, the node and CloudNativePG are loaded automatically. Any ConfigMap labelled `grafana_dashboard: "1"`, in any namespace, adds another.
+**Grafana.** Open `https://grafana.<tailnet>.ts.net` from a device on the tailnet and log in with the `grafana-admin` item. Dashboards for Kubernetes, the node and CloudNativePG are loaded automatically. Any ConfigMap labelled `grafana_dashboard: "1"`, in any namespace, adds another.
 
 **What alerts you, and where**
 

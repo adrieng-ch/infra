@@ -181,12 +181,12 @@ The server joins your tailnet as a **tagged** device (`tag:server`): its node ke
       "dst": ["tag:server"],
       "ip": ["tcp:22", "tcp:6443"]
     },
-    // Postgres (postgres:5432) and Grafana (http://grafana) from your devices
+    // Postgres (postgres:5432) and Grafana (https://grafana.<tailnet>.ts.net) from your devices
     { "src": ["you@example.com"], "dst": ["tag:k8s-db"], "ip": ["tcp:5432"] },
     {
       "src": ["you@example.com"],
       "dst": ["tag:k8s-monitoring"],
-      "ip": ["tcp:80"]
+      "ip": ["tcp:443"]
     },
     // cstimer + cube-db (https://cstimer.<tailnet>.ts.net) from your devices
     { "src": ["you@example.com"], "dst": ["tag:k8s-cube"], "ip": ["tcp:443"] }

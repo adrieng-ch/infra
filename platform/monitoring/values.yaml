@@ -84,17 +84,21 @@ alertmanager:
           - url_file: /etc/alertmanager/secrets/alertmanager-notifiers/healthchecks-url
             send_resolved: false
 
-# Reachable only on the tailnet, at http://grafana (Tailscale operator proxy).
+# Reachable only on the tailnet, at https://grafana.<tailnet>.ts.net (Tailscale
+# Ingress, which also gets the certificate).
 grafana:
   admin:
     existingSecret: grafana-admin # secrets.yaml
     userKey: admin-user
     passwordKey: admin-password
-  service:
+  ingress:
+    enabled: true
+    ingressClassName: tailscale
     annotations:
-      tailscale.com/expose: "true"
-      tailscale.com/hostname: grafana
       tailscale.com/tags: tag:k8s-monitoring
+    hosts: []
+    tls:
+      - hosts: [grafana] # the tailnet device name
   # Dashboards come from ConfigMaps (this chart, CNPG, ...), so no volume needed.
   persistence: { enabled: false }
   sidecar:
