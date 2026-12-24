@@ -7,11 +7,22 @@ resources:
   - secrets.yaml
   - rules.yaml
   - helmrelease.yaml
+  - flux-podmonitor.yaml
 
 configMapGenerator:
   - name: kube-prometheus-stack-values
     namespace: monitoring
     files: [values.yaml]
+  - name: flux-kube-state-metrics-values
+    namespace: monitoring
+    files: [values.yaml=flux-kube-state-metrics.yaml]
+  # Flux dashboards (fluxcd/flux2-monitoring-example), loaded by Grafana's sidecar.
+  - name: flux-grafana-dashboards
+    namespace: monitoring
+    files: [dashboards/flux-control-plane.json, dashboards/flux-cluster.json]
+    options:
+      labels:
+        grafana_dashboard: "1"
 generatorOptions:
   disableNameSuffixHash: true
   labels:

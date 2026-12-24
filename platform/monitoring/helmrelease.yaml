@@ -23,3 +23,5 @@ spec:
   valuesFrom:
     - kind: ConfigMap
       name: kube-prometheus-stack-values
+    - kind: ConfigMap
+      name: flux-kube-state-metrics-values
