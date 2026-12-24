@@ -4,14 +4,14 @@ _As of 2026-10-26_
 
 This guide picks up after [01-kubernetes.md](01-kubernetes.md). The cluster then has the tunnel, Traefik and ESO; this guide adds the shared services apps build on: tailnet-only access to cluster Services, a shared Postgres with backups, monitoring with alerts to Discord, and k3s upgrades. All of them are installed by `./bootstrap.sh`; this guide explains what each step needs from you and how to use the result.
 
-| Component                  | What it gives you                                                   | Namespace      | In this repo                  |
-| -------------------------- | ------------------------------------------------------------------- | -------------- | ----------------------------- |
-| Tailscale operator         | A tailnet device per annotated Service (`postgres`, `grafana`)      | tailscale      | `platform/tailscale-operator` |
-| cert-manager               | mTLS certificates between the CNPG operator and its backup plugin   | cert-manager   | `platform/cert-manager`       |
-| CloudNativePG + Barman     | The `db-postgres` cluster, continuous backups to R2                 | cnpg-system    | `platform/cnpg`               |
-| Shared Postgres            | One database and login role per app                                 | databases      | `platform/databases`          |
-| kube-prometheus-stack      | Prometheus, Alertmanager → Discord, Grafana on the tailnet          | monitoring     | `platform/monitoring`         |
-| system-upgrade-controller  | k3s upgrades from a version number in git                           | system-upgrade | `platform/system-upgrade`     |
+| Component                 | What it gives you                                                 | Namespace      | In this repo                  |
+| ------------------------- | ----------------------------------------------------------------- | -------------- | ----------------------------- |
+| Tailscale operator        | A tailnet device per annotated Service (`postgres`, `grafana`)    | tailscale      | `platform/tailscale-operator` |
+| cert-manager              | mTLS certificates between the CNPG operator and its backup plugin | cert-manager   | `platform/cert-manager`       |
+| CloudNativePG + Barman    | The `db-postgres` cluster, continuous backups to R2               | cnpg-system    | `platform/cnpg`               |
+| Shared Postgres           | One database and login role per app                               | databases      | `platform/databases`          |
+| kube-prometheus-stack     | Prometheus, Alertmanager → Discord, Grafana on the tailnet        | monitoring     | `platform/monitoring`         |
+| system-upgrade-controller | k3s upgrades from a version number in git                         | system-upgrade | `platform/system-upgrade`     |
 
 ## 1. Before you run bootstrap.sh
 
@@ -19,14 +19,14 @@ Everything below comes from Vaultwarden through ESO, except two values that live
 
 **1.1 Vaultwarden items** (readable by the ESO service account, 5.1 in the previous guide)
 
-| Item                 | Type  | Contents                                                                                     | Used by                    |
-| -------------------- | ----- | -------------------------------------------------------------------------------------------- | -------------------------- |
-| `tailscale-operator` | Login | username = OAuth client ID, password = client secret (`tskey-client-...`)                    | Tailscale operator         |
-| `r2-postgres-backup` | Login | username = R2 access key ID, password = secret access key                                    | Postgres backups           |
-| `alertmanager`       | any   | custom fields `discord_webhook_url`, `healthchecks_url`                                      | Alertmanager               |
-| `grafana-admin`      | Login | username = `admin`, password = long random                                                   | Grafana                    |
-| `postgres-<app>`     | Login | username = app name, password = long random alphanumeric                                     | one per app (section 4)    |
-| `ghcr-pull`          | Login | username = GitHub user, password = classic PAT with only `read:packages`                     | private images             |
+| Item                 | Type  | Contents                                                                  | Used by                 |
+| -------------------- | ----- | ------------------------------------------------------------------------- | ----------------------- |
+| `tailscale-operator` | Login | username = OAuth client ID, password = client secret (`tskey-client-...`) | Tailscale operator      |
+| `r2-postgres-backup` | Login | username = R2 access key ID, password = secret access key                 | Postgres backups        |
+| `alertmanager`       | any   | custom fields `discord_webhook_url`, `healthchecks_url`                   | Alertmanager            |
+| `grafana-admin`      | Login | username = `admin`, password = long random                                | Grafana                 |
+| `postgres-<app>`     | Login | username = app name, password = long random alphanumeric                  | one per app (section 4) |
+| `ghcr-pull`          | Login | username = GitHub user, password = classic PAT with only `read:packages`  | private images          |
 
 The items are looked up **by name**, so each name must match exactly one item the account can see.
 
@@ -56,8 +56,8 @@ The operator joins the tailnet as `tailscale-operator` and watches for Services 
 metadata:
   annotations:
     tailscale.com/expose: "true"
-    tailscale.com/hostname: postgres     # → postgres.<tailnet>.ts.net
-    tailscale.com/tags: tag:k8s-db       # the tailnet policy decides who may connect
+    tailscale.com/hostname: postgres # → postgres.<tailnet>.ts.net
+    tailscale.com/tags: tag:k8s-db # the tailnet policy decides who may connect
 ```
 
 The tailnet policy decides who reaches these devices. Nothing is published on the node or to the internet. In this repo the operator exposes `postgres` (`platform/databases/postgres-tailnet.yaml`) and `grafana` (`platform/monitoring/values.yaml`). The cube-db repo exposes `cstimer` with an Ingress of class `tailscale`, which also gets an HTTPS certificate; that needs **HTTPS Certificates** enabled once under **DNS** in the Tailscale admin console.
@@ -132,13 +132,13 @@ kube-prometheus-stack runs Prometheus (7 days or 4 GB of history), Alertmanager,
 
 **What alerts you, and where**
 
-| Alert source                                        | Examples                                                                       | Goes to                    |
-| --------------------------------------------------- | ------------------------------------------------------------------------------ | -------------------------- |
-| kube-prometheus-stack defaults                      | Pod crash looping, Deployment unavailable, node disk filling, memory pressure  | Discord                    |
-| `platform/monitoring/rules.yaml`                    | Tunnel down, ExternalSecret not syncing, Postgres down, backup too old         | Discord                    |
-| `Watchdog` (always firing)                          | Stops arriving when the cluster or Alertmanager is down                        | healthchecks.io → email    |
-| k3s backup timer (`node/k3s-backup`)                | Nightly backup missed or failed                                                | healthchecks.io → email    |
-| Cloudflare tunnel health notification               | Tunnel unhealthy, including when the whole node is gone                        | Cloudflare → email         |
+| Alert source                          | Examples                                                                      | Goes to                 |
+| ------------------------------------- | ----------------------------------------------------------------------------- | ----------------------- |
+| kube-prometheus-stack defaults        | Pod crash looping, Deployment unavailable, node disk filling, memory pressure | Discord                 |
+| `platform/monitoring/rules.yaml`      | Tunnel down, ExternalSecret not syncing, Postgres down, backup too old        | Discord                 |
+| `Watchdog` (always firing)            | Stops arriving when the cluster or Alertmanager is down                       | healthchecks.io → email |
+| k3s backup timer (`node/k3s-backup`)  | Nightly backup missed or failed                                               | healthchecks.io → email |
+| Cloudflare tunnel health notification | Tunnel unhealthy, including when the whole node is gone                       | Cloudflare → email      |
 
 To test the Discord path, port-forward Alertmanager and send a test alert:
 
@@ -171,10 +171,10 @@ kubectl -n <namespace> run nettest --rm -it --image=busybox --restart=Never -- w
 
 **Charts, images, k3s.** Renovate opens pull requests on Saturday mornings for chart versions in `bootstrap.sh`, image tags and digests, the Bitwarden CLI, the Postgres minor version, and the k3s version. Install the [Renovate GitHub app](https://github.com/apps/renovate) on the repo once. After merging, apply the change:
 
-| Change in                          | Apply with                                     |
-| ---------------------------------- | ---------------------------------------------- |
-| `bootstrap.sh` chart version       | `./bootstrap.sh <step>`                        |
-| a manifest under `platform/`       | `kubectl apply -k platform/<component>`        |
+| Change in                           | Apply with                                              |
+| ----------------------------------- | ------------------------------------------------------- |
+| `bootstrap.sh` chart version        | `./bootstrap.sh <step>`                                 |
+| a manifest under `platform/`        | `kubectl apply -k platform/<component>`                 |
 | `platform/system-upgrade/plan.yaml` | take a k3s backup, then `./bootstrap.sh system-upgrade` |
 
 **k3s.** The system-upgrade-controller compares the node's version with `version:` in `plan.yaml`. If they differ, it cordons the node and runs the k3s upgrade image, which swaps the binary and restarts k3s. Pods keep running, and the API is unavailable for about a minute. `bootstrap.sh` refuses a Plan version that is older than the node's (that would be a downgrade) or that skips a Kubernetes minor version. Watch the upgrade with:

@@ -12,12 +12,12 @@ Flux runs in the cluster, watches the `main` branch of this repo and applies wha
 
 App repos need no cluster login. Because Flux commits here too, run `git pull` before you push.
 
-| Path                              | What it is                                                     |
-| --------------------------------- | -------------------------------------------------------------- |
-| `clusters/kube-01/flux-system/`   | Flux's controllers, generated; Renovate updates them           |
-| `clusters/kube-01/sync.yaml`      | this repo as the source, and the tag-committing job            |
-| `clusters/kube-01/apps.yaml`      | one entry per app that Flux deploys                            |
-| `apps/<app>/`                     | the app's manifests                                            |
+| Path                            | What it is                                           |
+| ------------------------------- | ---------------------------------------------------- |
+| `clusters/kube-01/flux-system/` | Flux's controllers, generated; Renovate updates them |
+| `clusters/kube-01/sync.yaml`    | this repo as the source, and the tag-committing job  |
+| `clusters/kube-01/apps.yaml`    | one entry per app that Flux deploys                  |
+| `apps/<app>/`                   | the app's manifests                                  |
 
 ## 2. Install, or reinstall on a new cluster
 

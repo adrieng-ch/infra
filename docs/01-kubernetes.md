@@ -124,7 +124,7 @@ k3s installs a full single-node Kubernetes with one command. Before running it, 
 write-kubeconfig-mode: "0600"
 tls-san:
   - kube-01
-  - kube-01.<tailnet>.ts.net   # CI deploys reach the API over Tailscale by this name
+  - kube-01.<tailnet>.ts.net # CI deploys reach the API over Tailscale by this name
   - 127.0.0.1
 disable:
   - servicelb
@@ -623,21 +623,21 @@ Keep the export off the server, and take a new one after you add secrets. A pass
 
 **9.3 Troubleshooting**
 
-| Symptom                                           | Likely cause                                             | Check / fix                                                                                            |
-| ------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Cloudflare error 1033                             | Tunnel not connected                                     | `kubectl -n cloudflared logs deploy/cloudflared`; wrong token → recreate the secret                    |
-| Cloudflare 502                                    | cloudflared can't reach Traefik                          | Route URL must be `traefik.kube-system.svc.cluster.local:80`; `kubectl -n kube-system get svc traefik` |
-| Cloudflare 502, pods' cloudflared logs no errors  | A connector outside the cluster (on the node) got the request | Tunnel's connector list: only `cloudflared-…` pods allowed; disable the host's `cloudflared.service` (4.3) |
-| Hostname 502s or goes to the wrong app, other tunnels on the zone | DNS record points at another tunnel              | **DNS → Records**: CNAME must be `<TUNNEL_ID>.cfargotunnel.com` of this tunnel (4.2)                    |
-| `Could not resolve host` for a new app            | No DNS record and no wildcard for this tunnel            | Add a proxied CNAME to this tunnel (4.2)                                                                |
-| Traefik `404 page not found`                      | No Ingress matches the host                              | `host:` spelled exactly; `ingressClassName: traefik` set                                               |
-| SSL error on `a.b.example.com`                    | Universal SSL covers one level only                      | Use a single-level name, or buy an Advanced Certificate                                                |
-| `bitwarden-cli` logs HTTP 429 or login throttling | Too many requests to the hosted server                   | Keep the liveness probe at 600 s; don't set `refreshInterval` below `1h`                               |
-| `bitwarden-cli` CrashLoopBackOff                  | Bad API key or password, or `BW_HOST` unreachable        | `kubectl -n external-secrets logs deploy/bitwarden-cli --previous`                                     |
-| `bitwarden-cli` stuck in `Init` or `Init:Error`   | npm can't download the CLI, or the version doesn't exist | `kubectl -n external-secrets logs deploy/bitwarden-cli -c install-bw`                                  |
-| ESO errors with HTTP 403 from the CLI             | Host-header allowlist in CLI ≥ 2026.6.0                  | `bw serve --hostname all`                                                                              |
-| ExternalSecret `SecretSyncedError`                | Wrong item ID or field name, or the store isn't Valid    | `kubectl describe externalsecret <name>`; `kubectl get clustersecretstores`                            |
-| ESO times out reaching the CLI                    | NetworkPolicy label mismatch                             | `kubectl -n external-secrets get pods --show-labels`; the policy must match the controller's labels    |
-| Item changed but the Secret is stale              | CLI cache not synced yet                                 | Wait 10 min, or `force-sync` annotation (8.2)                                                          |
+| Symptom                                                           | Likely cause                                                  | Check / fix                                                                                                |
+| ----------------------------------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Cloudflare error 1033                                             | Tunnel not connected                                          | `kubectl -n cloudflared logs deploy/cloudflared`; wrong token → recreate the secret                        |
+| Cloudflare 502                                                    | cloudflared can't reach Traefik                               | Route URL must be `traefik.kube-system.svc.cluster.local:80`; `kubectl -n kube-system get svc traefik`     |
+| Cloudflare 502, pods' cloudflared logs no errors                  | A connector outside the cluster (on the node) got the request | Tunnel's connector list: only `cloudflared-…` pods allowed; disable the host's `cloudflared.service` (4.3) |
+| Hostname 502s or goes to the wrong app, other tunnels on the zone | DNS record points at another tunnel                           | **DNS → Records**: CNAME must be `<TUNNEL_ID>.cfargotunnel.com` of this tunnel (4.2)                       |
+| `Could not resolve host` for a new app                            | No DNS record and no wildcard for this tunnel                 | Add a proxied CNAME to this tunnel (4.2)                                                                   |
+| Traefik `404 page not found`                                      | No Ingress matches the host                                   | `host:` spelled exactly; `ingressClassName: traefik` set                                                   |
+| SSL error on `a.b.example.com`                                    | Universal SSL covers one level only                           | Use a single-level name, or buy an Advanced Certificate                                                    |
+| `bitwarden-cli` logs HTTP 429 or login throttling                 | Too many requests to the hosted server                        | Keep the liveness probe at 600 s; don't set `refreshInterval` below `1h`                                   |
+| `bitwarden-cli` CrashLoopBackOff                                  | Bad API key or password, or `BW_HOST` unreachable             | `kubectl -n external-secrets logs deploy/bitwarden-cli --previous`                                         |
+| `bitwarden-cli` stuck in `Init` or `Init:Error`                   | npm can't download the CLI, or the version doesn't exist      | `kubectl -n external-secrets logs deploy/bitwarden-cli -c install-bw`                                      |
+| ESO errors with HTTP 403 from the CLI                             | Host-header allowlist in CLI ≥ 2026.6.0                       | `bw serve --hostname all`                                                                                  |
+| ExternalSecret `SecretSyncedError`                                | Wrong item ID or field name, or the store isn't Valid         | `kubectl describe externalsecret <name>`; `kubectl get clustersecretstores`                                |
+| ESO times out reaching the CLI                                    | NetworkPolicy label mismatch                                  | `kubectl -n external-secrets get pods --show-labels`; the policy must match the controller's labels        |
+| Item changed but the Secret is stale                              | CLI cache not synced yet                                      | Wait 10 min, or `force-sync` annotation (8.2)                                                              |
 
 Next: [02-platform-services.md](02-platform-services.md) adds the Tailscale operator, the shared Postgres with backups, monitoring and k3s upgrades.
