@@ -219,14 +219,13 @@ ssh admin@kube-01          # via MagicDNS
 ssh admin@100.x.y.z        # fallback by tailnet IP
 ```
 
-Add a host entry to `~/.ssh/config` so the rest of the guides can use `ssh kube-01`. The `LocalForward` line also opens the Kubernetes API tunnel automatically:
+Add a host entry to `~/.ssh/config` so the rest of the guides can use `ssh kube-01`:
 
 ```
 Host kube-01
   HostName kube-01
   User admin
   IdentityFile ~/.ssh/id_ed25519
-  LocalForward 6443 127.0.0.1:6443
 ```
 
 **Alternative: Tailscale SSH.** `sudo tailscale set --ssh` lets Tailscale authenticate SSH with your tailnet identity instead of keys, controlled by `ssh` rules in the policy. It is convenient, but it ties shell access to Tailscale's control plane. This guide keeps OpenSSH with keys over the tailnet, and the OpenSSH hardening from step 3 still applies.
@@ -270,4 +269,4 @@ Every check below must pass before you move on to the Kubernetes guide. Run them
 - [ ] `sudo reboot`, then `ssh kube-01` works again within about a minute
 - [ ] The provider web console login works with the `admin` password (test it once)
 
-Next, continue with section 1 of [01-kubernetes.md](01-kubernetes.md). Skip its SSH and user parts, and reach the server as `ssh kube-01`, which opens the 6443 tunnel automatically through `LocalForward`.
+Next, continue with section 1 of [01-kubernetes.md](01-kubernetes.md). Skip its SSH and user parts, and reach the server as `ssh kube-01`.

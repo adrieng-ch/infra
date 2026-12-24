@@ -92,7 +92,7 @@ sudo dpkg-reconfigure -plow unattended-upgrades   # answer Yes
 
 **User, sudo and SSH hardening** are covered only in [00-server-from-scratch.md](00-server-from-scratch.md), steps 2 and 3. That guide includes a check that `admin` can log in with its key and use sudo before SSH is locked down, plus an automatic rollback if the new SSH config locks you out. Do them there, not here.
 
-**Firewall.** Nothing needs to reach the server except SSH: web traffic comes in through the tunnel, and you reach the Kubernetes API over an SSH port-forward. The two `10.42`/`10.43` rules are k3s's default pod and service ranges, so in-cluster traffic is not blocked.
+**Firewall.** Nothing needs to reach the server except SSH: web traffic comes in through the tunnel, and you reach the Kubernetes API over the tailnet (ufw allows 6443 only on `tailscale0`). The two `10.42`/`10.43` rules are k3s's default pod and service ranges, so in-cluster traffic is not blocked.
 
 ```bash
 sudo ufw default deny incoming
@@ -124,7 +124,7 @@ k3s installs a full single-node Kubernetes with one command. Before running it, 
 write-kubeconfig-mode: "0600"
 tls-san:
   - kube-01
-  - kube-01.<tailnet>.ts.net # CI deploys reach the API over Tailscale by this name
+  - kube-01.<tailnet>.ts.net # kubectl reaches the API over Tailscale by this name
   - 127.0.0.1
 disable:
   - servicelb
@@ -139,22 +139,20 @@ sudo k3s kubectl get nodes          # STATUS should be Ready within ~30 s
 sudo k3s kubectl get pods -A        # coredns, traefik, local-path, metrics-server Running
 ```
 
-**kubectl from your workstation.** Copy the kubeconfig, then reach the API through an SSH port-forward so port 6443 never has to be opened.
+**kubectl from your workstation.** Copy the kubeconfig and point it at the server's tailnet name. Port 6443 is open only on the tailnet, to whoever the policy grants `tcp:6443` on `tag:server`; no SSH session is needed.
 
 ```bash
 # on the workstation
 mkdir -p ~/.kube
-ssh admin@SERVER_IP 'sudo cat /etc/rancher/k3s/k3s.yaml' > ~/.kube/kube-01.yaml
+ssh kube-01 'sudo cat /etc/rancher/k3s/k3s.yaml' > ~/.kube/kube-01.yaml
 chmod 600 ~/.kube/kube-01.yaml
-
-# keep this running in another terminal (or add LocalForward to ~/.ssh/config)
-ssh -N -L 6443:127.0.0.1:6443 admin@SERVER_IP
+kubectl --kubeconfig ~/.kube/kube-01.yaml config set-cluster default --server=https://kube-01.<tailnet>.ts.net:6443
 
 export KUBECONFIG=~/.kube/kube-01.yaml
 kubectl get nodes
 ```
 
-The kubeconfig already points at `https://127.0.0.1:6443`, which the forward maps to the server. Back up `/var/lib/rancher/k3s/server/token` and `/var/lib/rancher/k3s/server/cred/` now: without the encryption key there, a datastore backup can't be restored.
+The API certificate is valid for that name because `tls-san` in the k3s config lists it. Back up `/var/lib/rancher/k3s/server/token` and `/var/lib/rancher/k3s/server/cred/` now: without the encryption key there, a datastore backup can't be restored.
 
 ## 3. Cluster add-ons
 

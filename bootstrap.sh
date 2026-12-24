@@ -5,8 +5,8 @@
 #   ./bootstrap.sh              all steps
 #   ./bootstrap.sh monitoring   only the named steps (see STEPS below)
 #
-# Needs kubectl pointed at the cluster (ssh kube-01 opens the API tunnel) and
-# helm 3. The two hand-made secrets (docs/01-kubernetes.md, 4.3 and 7.1) must
+# Needs kubectl pointed at the cluster (https://kube-01.<tailnet>.ts.net:6443, over
+# the tailnet) and helm 3. The two hand-made secrets (docs/01-kubernetes.md, 4.3 and 7.1) must
 # exist first; the script stops and says so if they don't.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -139,7 +139,7 @@ do_flux() {
 }
 
 kubectl get nodes >/dev/null 2>&1 ||
-  die "can't reach the cluster: open the tunnel with 'ssh kube-01' and check KUBECONFIG"
+  die "can't reach the cluster: is this machine on the tailnet? check KUBECONFIG"
 printf 'context: %s\n' "$(kubectl config current-context)"
 
 selected=("$@")

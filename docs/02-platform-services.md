@@ -43,7 +43,6 @@ The items are looked up **by name**, so each name must match exactly one item th
 **1.5 Run it**
 
 ```bash
-ssh kube-01                 # in another terminal: opens the 6443 tunnel
 ./bootstrap.sh              # all steps, in order; safe to re-run
 ./bootstrap.sh monitoring   # or just one step
 ```

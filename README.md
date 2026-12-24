@@ -21,7 +21,6 @@ renovate.json               keeps charts, images, the Bitwarden CLI, Postgres an
 ## Applying changes
 
 ```bash
-ssh kube-01                               # opens the API tunnel (LocalForward 6443)
 ./bootstrap.sh                            # everything, in order; safe to re-run
 ./bootstrap.sh databases monitoring       # or only some steps
 kubectl apply -k platform/<component>     # a manifest-only change
