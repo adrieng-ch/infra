@@ -18,7 +18,7 @@ Everything that runs on `kube-01`, a single-node k3s cluster: the guides to buil
 
 | What              | URL                                           | Notes                                                                                              |
 | ----------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Grafana           | <https://grafana.tail877c01.ts.net>           | tailnet; dashboards, alerts; login in Vaultwarden `grafana-admin`                                  |
+| Grafana           | <https://grafana.tail877c01.ts.net>           | tailnet; dashboards, logs (Explore → Loki), alerts; login `grafana-admin`                          |
 | Kubernetes API    | `https://kube-01.tail877c01.ts.net:6443`      | tailnet; `kubectl`, `flux get all`                                                                 |
 | Flux webhook      | <https://flux.adrieng.ch/hook/…>              | internet; GitHub only, signed requests                                                             |
 | Alerts            | Discord channel with the Alertmanager webhook | Alertmanager and Flux errors                                                                       |
