@@ -7,7 +7,7 @@ metadata:
   namespace: flux-system
 spec:
   image: ghcr.io/adrieng-ch/lauzhack-signage
-  interval: 2m
+  interval: 30m # webhooks trigger scans; this only catches a missed one
   secretRef:
     name: ghcr-secret
 ---

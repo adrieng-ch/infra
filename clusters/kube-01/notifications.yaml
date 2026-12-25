@@ -46,6 +46,8 @@ spec:
       name: "*"
     - kind: Kustomization
       name: "*"
+    - kind: HelmRelease # a failed chart install or upgrade, with Helm's error
+      name: "*"
     - kind: ImageRepository
       name: "*"
     - kind: ImagePolicy
