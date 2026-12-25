@@ -53,7 +53,7 @@ data:
                     - evaluator: { type: gt, params: [10] }
             for: 5m
             noDataState: OK
-            execErrState: Error
+            execErrState: KeepLast # Loki restarting is not an alert; LogsNotArriving covers Loki down
             labels:
               severity: warning
             annotations:
@@ -92,7 +92,7 @@ data:
                     - evaluator: { type: gt, params: [0] }
             for: 0s
             noDataState: OK
-            execErrState: Error
+            execErrState: KeepLast # Loki restarting is not an alert; LogsNotArriving covers Loki down
             labels:
               severity: warning
             annotations:
@@ -130,7 +130,7 @@ data:
                     - evaluator: { type: gt, params: [0] }
             for: 0s
             noDataState: OK
-            execErrState: Error
+            execErrState: KeepLast # Loki restarting is not an alert; LogsNotArriving covers Loki down
             labels:
               severity: warning
             annotations:
