@@ -47,8 +47,8 @@ jobs:
             exit 1
           fi
 
-  # Comments on the PR with what changes in each kustomization's output, so a
-  # bump shows what Flux would apply. Chart bumps show as the version line only.
+  # Comments on the PR with what changes in what Flux would apply, charts
+  # rendered with their values, so a chart bump shows its real effect.
   diff:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -59,27 +59,21 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Install kustomize
-        run: |
-          mkdir -p "$HOME/bin"
-          curl -fsSL "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2F${KUSTOMIZE_VERSION}/kustomize_${KUSTOMIZE_VERSION}_linux_amd64.tar.gz" | tar -xz -C "$HOME/bin"
-          echo "$HOME/bin" >> "$GITHUB_PATH"
-      - name: Diff against the base branch
+      - uses: home-operations/flate/action@v0.8.3
+        with:
+          base: origin/${{ github.base_ref }}
+          cache: true
+      - name: Render and diff against the base branch
         run: |
           set -euo pipefail
-          git worktree add -q /tmp/base "origin/$GITHUB_BASE_REF"
-          build() { if [[ -d $1 ]]; then kustomize build "$1"; fi; }  # a folder missing on one side diffs as empty
-          : > diff.txt
-          for dir in $( (cd /tmp/base && ls -d platform/*/ platform/external-secrets/stores/ apps/*/ clusters/*/; ls -d platform/*/ platform/external-secrets/stores/ apps/*/ clusters/*/) | sort -u); do
-            diff -u --label "main:$dir" --label "pr:$dir" <(cd /tmp/base && build "$dir") <(build "$dir") >> diff.txt || true
-          done
+          flate diff --base "origin/$GITHUB_BASE_REF" -o github > diff.md
           {
             echo "### What Flux would change"
-            if [[ -s diff.txt ]]; then
+            if [[ -s diff.md ]]; then
               echo '```diff'
-              head -c 60000 diff.txt
+              head -c 60000 diff.md
               echo '```'
-              if (($(wc -c < diff.txt) > 60000)); then echo "_Truncated; run the build locally for the rest._"; fi
+              if (($(wc -c < diff.md) > 60000)); then printf '\n_Truncated; run `flate diff --base main` locally for the rest._\n'; fi
             else
               echo "No change to any manifest."
             fi
