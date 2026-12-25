@@ -1,0 +1,33 @@
+# docs.adrieng.ch: README.md + docs/ as a site, built by .github/workflows/docs.yaml
+# on GitHub Pages, so it stays readable while kube-01 is down.
+site_name: kube-01 infra
+site_url: https://docs.adrieng.ch/
+repo_url: https://github.com/adrieng-ch/infra
+docs_dir: site-src # assembled by the workflow from README.md, docs/ and node/
+
+theme:
+  name: material
+  features: [navigation.sections, content.code.copy, search.highlight]
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle: { icon: material/brightness-7, name: Dark mode }
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle: { icon: material/brightness-4, name: Light mode }
+
+markdown_extensions:
+  - admonition
+  - tables
+  - toc: { permalink: true }
+  - pymdownx.superfences
+  - pymdownx.highlight
+
+nav:
+  - Overview: index.md
+  - 00-server-from-scratch.md
+  - 01-kubernetes.md
+  - 02-platform-services.md
+  - 03-backup-restore.md
+  - 04-flux.md
+  - k3s-backup.md
