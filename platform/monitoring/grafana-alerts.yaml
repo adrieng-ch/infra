@@ -1,6 +1,7 @@
 # Alert rules evaluated by Grafana, for what Prometheus can't see: log contents.
-# They go to Alertmanager, then Discord, like the rules in rules.yaml. Rules made
-# in the Grafana UI work too, but live only in Grafana; put lasting ones here.
+# Every Grafana alert goes to the cluster's Alertmanager, then Discord, like the
+# rules in rules.yaml (same grouping, same silences). Rules made in the Grafana UI
+# work too, but Grafana keeps no disk, so they vanish on restart: put them here.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -9,6 +10,20 @@ metadata:
   labels:
     grafana_alert: "1"
 data:
+  routing.yaml: |
+    apiVersion: 1
+    contactPoints:
+      - orgId: 1
+        name: alertmanager
+        receivers:
+          - uid: alertmanager
+            type: prometheus-alertmanager
+            settings:
+              url: http://kube-prometheus-stack-alertmanager.monitoring.svc:9093
+    policies:
+      - orgId: 1
+        receiver: alertmanager
+        group_by: [grafana_folder, alertname]
   app-logs.yaml: |
     apiVersion: 1
     groups:
