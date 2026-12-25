@@ -91,10 +91,38 @@ alertmanager:
         discord_configs:
           - webhook_url_file: /etc/alertmanager/secrets/alertmanager-notifiers/discord-webhook-url
             send_resolved: true
+            title: '{{ template "discord.title" . }}'
+            message: '{{ template "discord.message" . }}'
       - name: healthchecks
         webhook_configs:
           - url_file: /etc/alertmanager/secrets/alertmanager-notifiers/healthchecks-url
             send_resolved: false
+  # Discord messages: a title with the alert's name, then per alert what is wrong,
+  # where, since when, and what to run. The label dump of the default is dropped.
+  templateFiles:
+    discord.tmpl: |-
+      {{ define "discord.title" -}}
+      {{ if eq .Status "resolved" }}✅ Resolved: {{ else if eq .CommonLabels.severity "critical" }}🚨 {{ else }}⚠️ {{ end -}}
+      {{ .CommonLabels.alertname -}}
+      {{ with .CommonLabels.rulename }}{{ if ne . $.CommonLabels.alertname }}: {{ . }}{{ end }}{{ end -}}
+      {{ if gt (len .Alerts) 1 }} ×{{ len .Alerts }}{{ end }}
+      {{- end }}
+
+      {{ define "discord.message" -}}
+      {{ range $a := .Alerts -}}
+      **{{ or $a.Annotations.summary $a.Annotations.message $a.Labels.alertname }}**
+      {{ with $a.Annotations.description }}{{ if ne . $a.Annotations.summary }}{{ . }}
+      {{ end }}{{ end -}}
+      {{ with $a.Annotations.Error }}> {{ reReplaceAll `"?https?://[^ "]+"?` "<url>" . }}
+      {{ end -}}
+      {{ with $a.Labels.namespace }}`{{ . }}` · {{ end }}{{ with $a.Labels.pod }}`{{ . }}` · {{ end }}{{ with $a.Labels.service }}`{{ . }}` · {{ end }}{{ with $a.Labels.name }}`{{ . }}` · {{ end -}}
+      {{ if eq $a.Status "firing" }}since <t:{{ $a.StartsAt.Unix }}:R>{{ else }}<t:{{ $a.StartsAt.Unix }}:t>–<t:{{ $a.EndsAt.Unix }}:t>{{ end -}}
+      {{ if $a.Labels.grafana_folder }} · [Grafana]({{ $a.GeneratorURL }}){{ end }}
+      {{ if eq $a.Status "firing" }}{{ with $a.Annotations.runbook }}🔧 `{{ . }}`
+      {{ end }}{{ with $a.Annotations.runbook_url }}🔧 <{{ . }}>
+      {{ end }}{{ end }}
+      {{ end -}}
+      {{- end }}
 
 # Reachable only on the tailnet, at https://grafana.<tailnet>.ts.net (Tailscale
 # Ingress, which also gets the certificate).
@@ -117,6 +145,9 @@ grafana:
     hosts: []
     tls:
       - hosts: [grafana] # the tailnet device name
+  # Links in alerts point here (they said http://localhost:3000 without it).
+  grafana.ini:
+    server: { root_url: https://grafana.tail877c01.ts.net }
   # Dashboards come from ConfigMaps (this chart, CNPG, ...), so no volume needed.
   persistence: { enabled: false }
   sidecar:
