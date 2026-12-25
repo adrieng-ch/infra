@@ -12,7 +12,7 @@ env:
   KUSTOMIZE_VERSION: v5.8.3
   KUBECONFORM_VERSION: v0.8.0
   # Kubernetes version the manifests are checked against (k3s minor, plan.yaml).
-  KUBERNETES_VERSION: 1.36.0
+  KUBERNETES_VERSION: 1.37.0
 
 jobs:
   manifests:
