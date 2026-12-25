@@ -1,5 +1,5 @@
 # Helm values for prometheus-community/kube-prometheus-stack (version pinned in
-# bootstrap.sh), sized for one 4 GB k3s node.
+# helmrelease.yaml), sized for the single 8 GB k3s node.
 crds:
   enabled: false # installed separately, platform/crds
 
