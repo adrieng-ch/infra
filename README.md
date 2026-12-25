@@ -8,27 +8,27 @@ Everything that runs on `kube-01`, a single-node k3s cluster: the guides to buil
 
 | What              | URL                                      | Reachable from |
 | ----------------- | ---------------------------------------- | -------------- |
-| WCA announcements | https://wca.adrieng.ch                   | internet       |
-| LauzHack signage  | https://lauzhack.adrieng.ch              | internet       |
-| cstimer           | https://cstimer.tail877c01.ts.net        | tailnet        |
-| cube-db stats     | https://cstimer.tail877c01.ts.net/stats/ | tailnet        |
+| WCA announcements | <https://wca.adrieng.ch>                   | internet       |
+| LauzHack signage  | <https://lauzhack.adrieng.ch>              | internet       |
+| cstimer           | <https://cstimer.tail877c01.ts.net>        | tailnet        |
+| cube-db stats     | <https://cstimer.tail877c01.ts.net/stats/> | tailnet        |
 | Postgres          | `postgres.tail877c01.ts.net:5432`        | tailnet        |
 
 **Running the cluster**
 
 | What              | URL                                           | Notes                                                                                              |
 | ----------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Grafana           | https://grafana.tail877c01.ts.net             | tailnet; dashboards, alerts; login in Vaultwarden `grafana-admin`                                  |
+| Grafana           | <https://grafana.tail877c01.ts.net>             | tailnet; dashboards, alerts; login in Vaultwarden `grafana-admin`                                  |
 | Kubernetes API    | `https://kube-01.tail877c01.ts.net:6443`      | tailnet; `kubectl`, `flux get all`                                                                 |
-| Flux webhook      | https://flux.adrieng.ch/hook/…                | internet; GitHub only, signed requests                                                             |
+| Flux webhook      | <https://flux.adrieng.ch/hook/…>                | internet; GitHub only, signed requests                                                             |
 | Alerts            | Discord channel with the Alertmanager webhook | Alertmanager and Flux errors                                                                       |
-| healthchecks.io   | https://healthchecks.io/projects/             | `kube-01 alertmanager` (cluster alive), `kube-01 k3s-backup` (nightly); emails when pings stop     |
-| UptimeRobot       | https://dashboard.uptimerobot.com             | wca and lauzhack from outside                                                                      |
-| Cloudflare        | https://dash.cloudflare.com                   | DNS for adrieng.ch; Zero Trust → Tunnels → `homelab`; R2 buckets `kube-01-postgres`, `kube-01-k3s` |
-| Tailscale         | https://login.tailscale.com/admin/machines    | devices, access controls, OAuth clients                                                            |
-| Vaultwarden       | https://vault.vaultwarden.uk                  | every secret the cluster uses                                                                      |
-| GitHub: this repo | https://github.com/adrieng-ch/infra           | commit checks show what Flux applied; Settings → Webhooks shows deliveries                         |
-| GitHub: images    | https://github.com/orgs/adrieng-ch/packages   | GHCR, one package per app image                                                                    |
+| healthchecks.io   | <https://healthchecks.io/projects/>             | `kube-01 alertmanager` (cluster alive), `kube-01 k3s-backup` (nightly); emails when pings stop     |
+| UptimeRobot       | <https://dashboard.uptimerobot.com>             | wca and lauzhack from outside                                                                      |
+| Cloudflare        | <https://dash.cloudflare.com>                   | DNS for adrieng.ch; Zero Trust → Tunnels → `homelab`; R2 buckets `kube-01-postgres`, `kube-01-k3s` |
+| Tailscale         | <https://login.tailscale.com/admin/machines>    | devices, access controls, OAuth clients                                                            |
+| Vaultwarden       | <https://vault.vaultwarden.uk>                  | every secret the cluster uses                                                                      |
+| GitHub: this repo | <https://github.com/adrieng-ch/infra>           | commit checks show what Flux applied; Settings → Webhooks shows deliveries                         |
+| GitHub: images    | <https://github.com/orgs/adrieng-ch/packages>   | GHCR, one package per app image                                                                    |
 | Renovate          | the "Dependency Dashboard" issue in this repo | pending updates                                                                                    |
 
 The healthchecks.io ping URLs are kept out of git on purpose: anyone with one could keep a check green. They live in Vaultwarden (`alertmanager`, field `healthchecks_url`) and in `/etc/k3s-backup/env` on the node.
@@ -61,5 +61,6 @@ On an empty cluster, first create the secrets that can't come from Vaultwarden: 
 - **Versions** are always pinned: chart versions in each `helmrelease.yaml`, image tags or digests in manifests. Renovate opens the bump PRs.
 - **NetworkPolicies:** each platform namespace denies ingress by default and allows only what it serves ([02](docs/02-platform-services.md), section 6).
 - **Public hostnames:** cloudflared runs only in the cluster (never as a service on the node), and the tunnel routes every hostname to Traefik, which picks the app by Ingress `host:`. Other tunnels share `adrieng.ch`, so each app needs its own proxied CNAME to this tunnel ([01](docs/01-kubernetes.md), 4.2).
+- **Pod Security:** every namespace enforces `restricted` (non-root, no privileges, `seccompProfile: RuntimeDefault`, capabilities dropped), except `tailscale`, `system-upgrade` and `node-exporter`, which need host access. A new app's pods must meet it, or the namespace refuses them: `kubectl get events -n <ns> --field-selector reason=FailedCreate` says why.
 - **Tailnet-only access** goes through the Tailscale operator with a `tag:k8s-*` tag, never a NodePort or a public hostname.
 - **CI** (`.github/workflows/validate.yaml`) builds every kustomization, validates it with kubeconform, refuses k3s downgrades or skipped minors in `plan.yaml`, and runs shellcheck on the scripts. It never deploys: Flux does.
