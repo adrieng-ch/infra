@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "description": "Bitwarden CLI for the bitwarden-cli Deployment (../bitwarden-cli.yaml); npm ci installs exactly package-lock.json",
+  "dependencies": {
+    "@bitwarden/cli": "2026.11.2"
+  }
+}

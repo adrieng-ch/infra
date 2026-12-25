@@ -5,7 +5,7 @@ data:
   entrypoint.sh: |
     #!/bin/sh
     set -eu
-    export PATH="/opt/bw/bin:$PATH"
+    export PATH="/opt/bw/node_modules/.bin:$PATH"
     bw logout >/dev/null 2>&1 || true
     bw config server "$BW_HOST"
     bw login --apikey                    # reads BW_CLIENTID / BW_CLIENTSECRET
@@ -35,21 +35,19 @@ spec:
       initContainers:
         - name: install-bw
           image: node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400
+          # Exactly the versions and hashes in bitwarden-cli/package-lock.json
+          # (Renovate bumps it); no package scripts run.
           command:
-            [
-              npm,
-              install,
-              --global,
-              --prefix,
-              /opt/bw,
-              "@bitwarden/cli@2026.11.2",
-            ]
+            - sh
+            - -c
+            - cp /pkg/package.json /pkg/package-lock.json /opt/bw/ && npm ci --prefix /opt/bw --omit=dev --ignore-scripts --no-audit --no-fund
           env:
             - { name: NPM_CONFIG_CACHE, value: /tmp/.npm }
             - { name: NPM_CONFIG_UPDATE_NOTIFIER, value: "false" }
           volumeMounts:
             - { name: bw, mountPath: /opt/bw }
             - { name: tmp, mountPath: /tmp }
+            - { name: package, mountPath: /pkg, readOnly: true }
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -100,6 +98,8 @@ spec:
           emptyDir: {}
         - name: scripts
           configMap: { name: bitwarden-cli-entrypoint }
+        - name: package
+          configMap: { name: bitwarden-cli-package } # kustomization.yaml
 ---
 apiVersion: v1
 kind: Service

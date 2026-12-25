@@ -6,3 +6,10 @@ resources:
   - bitwarden-cli.yaml
   - cluster-secret-stores.yaml
   - ghcr-pull-secret.yaml
+
+# The Bitwarden CLI's npm lockfile, installed by the Deployment's init container.
+# The name gets a content hash, so a version bump restarts the pod.
+configMapGenerator:
+  - name: bitwarden-cli-package
+    namespace: external-secrets
+    files: [bitwarden-cli/package.json, bitwarden-cli/package-lock.json]
