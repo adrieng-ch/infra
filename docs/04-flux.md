@@ -7,8 +7,10 @@ Flux runs in the cluster, watches the `main` branch of this repo and applies wha
 ## 1. How a deploy works
 
 1. A push to an app repo builds an image tagged `<run number>-<commit>` and pushes it to GHCR.
-2. Flux checks GHCR every 2 minutes (`apps/<app>/images.yaml`), and within 5 minutes commits the newest tag to the line marked `$imagepolicy` in the app's manifest here.
-3. Flux applies the commit within a minute and waits for the rollout.
+2. GitHub tells Flux about the new image (section 5), Flux scans GHCR and commits the newest tag to the line marked `$imagepolicy` in the app's manifest here.
+3. GitHub tells Flux about that commit; Flux applies it and waits for the rollout. The commit gets a green or red check on GitHub per Kustomization.
+
+From push to running is the CI build plus about a minute. If a webhook is lost, Flux's own polling catches up: GHCR every 2 minutes, tag commits every 5, this repo every minute.
 
 App repos need no cluster login. Because Flux commits here too, run `git pull` before you push.
 
@@ -19,7 +21,8 @@ App repos need no cluster login. Because Flux commits here too, run `git pull` b
 | `clusters/kube-01/platform.yaml`          | one entry per platform component, in dependency order                                  |
 | `clusters/kube-01/helm-repositories.yaml` | where the platform's Helm charts come from                                             |
 | `clusters/kube-01/apps.yaml`              | one entry per app that Flux deploys                                                    |
-| `clusters/kube-01/notifications.yaml`     | Flux errors to Discord                                                                 |
+| `clusters/kube-01/notifications.yaml`     | Flux errors to Discord, and commit statuses on GitHub                                  |
+| `clusters/kube-01/webhooks.yaml`          | where GitHub notifies Flux of pushes and new images                                    |
 | `platform/<component>/`                   | its manifests; a `helmrelease.yaml` pins its chart version, `values.yaml` its settings |
 | `apps/<app>/`                             | the app's manifests                                                                    |
 
@@ -58,3 +61,23 @@ A failed deploy shows in `flux get all`, and Flux posts every error (an apply or
 2. Put its manifests in `apps/<app>/`, with an `images.yaml` like cube-db's and an `$imagepolicy` marker on each image line. Label its namespace `ghcr-pull: "true"`.
 3. Make its CI push `<run number>-<commit>` tags, as cube-db's does.
 4. Add it to `clusters/kube-01/apps.yaml`.
+
+## 5. GitHub webhooks
+
+GitHub notifies Flux at `https://flux.adrieng.ch/hook/<id>`, signed with the `flux-webhook` Vaultwarden item:
+
+| Repo                                                                          | Events    | Makes Flux             |
+| ----------------------------------------------------------------------------- | --------- | ---------------------- |
+| `adrieng-ch/infra`                                                            | `push`    | pull this repo         |
+| each app repo (`cube-db`, `cstimer`, `WCA-Announcements`, `LauzHack-Signage`) | `package` | scan GHCR for new tags |
+
+Set one up for a new app repo, or again after changing the token:
+
+```bash
+url="https://flux.adrieng.ch$(kubectl -n flux-system get receiver github -o jsonpath='{.status.webhookPath}')"
+token=$(kubectl -n flux-system get secret webhook-token -o jsonpath='{.data.token}' | base64 -d)
+gh api repos/adrieng-ch/<repo>/hooks -f name=web -f 'events[]=package' \
+  -f config[url]="$url" -f config[secret]="$token" -f config[content_type]=json
+```
+
+The repo's **Settings → Webhooks** page shows each delivery and Flux's answer. Commit statuses use a fine-grained token in the `flux-github-status` item (only "Commit statuses: Read and write" on this repo); when it expires the checks stop appearing, and deploys carry on.

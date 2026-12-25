@@ -52,3 +52,51 @@ spec:
       name: "*"
     - kind: ImageUpdateAutomation
       name: "*"
+---
+# Each applied (or failed) commit gets a status on GitHub: a green or red check
+# per Kustomization next to the commit.
+#
+# Vaultwarden item `flux-github-status` (Login), password = fine-grained token
+# for adrieng-ch/infra with only "Commit statuses: Read and write".
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: github-status-token
+  namespace: flux-system
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: bitwarden-login
+  target:
+    name: github-status-token
+    creationPolicy: Owner
+  data:
+    - secretKey: token
+      remoteRef:
+        key: flux-github-status
+        property: password
+---
+apiVersion: notification.toolkit.fluxcd.io/v1
+kind: Provider
+metadata:
+  name: github
+  namespace: flux-system
+spec:
+  type: github
+  address: https://github.com/adrieng-ch/infra
+  secretRef:
+    name: github-status-token
+---
+apiVersion: notification.toolkit.fluxcd.io/v1
+kind: Alert
+metadata:
+  name: github-status
+  namespace: flux-system
+spec:
+  providerRef:
+    name: github
+  eventSeverity: info
+  eventSources:
+    - kind: Kustomization
+      name: "*"

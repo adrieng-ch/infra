@@ -1,0 +1,64 @@
+# GitHub tells Flux about changes instead of Flux polling for them:
+# - a push to this repo makes Flux pull it right away;
+# - a new image in an app repo (GitHub's `package` event) makes Flux scan GHCR
+#   right away, and the tag it then commits here comes back as a push.
+# The webhooks are set on each repo (docs/04-flux.md, section 5). GitHub signs
+# every delivery with the token, and the controller drops unsigned ones.
+#
+# Vaultwarden item `flux-webhook` (Login), password = a long random string.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: webhook-token
+  namespace: flux-system
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: bitwarden-login
+  target:
+    name: webhook-token
+    creationPolicy: Owner
+  data:
+    - secretKey: token
+      remoteRef:
+        key: flux-webhook
+        property: password
+---
+apiVersion: notification.toolkit.fluxcd.io/v1
+kind: Receiver
+metadata:
+  name: github
+  namespace: flux-system
+spec:
+  type: github
+  events: [ping, push, package]
+  secretRef:
+    name: webhook-token
+  resources:
+    - kind: GitRepository
+      name: flux-system
+    - kind: ImageRepository
+      name: "*"
+      namespace: flux-system
+---
+# Public, at https://flux.adrieng.ch/hook/<id> (the id is in the Receiver's
+# status.webhookPath). Only /hook/ is routed.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: webhook-receiver
+  namespace: flux-system
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: flux.adrieng.ch
+      http:
+        paths:
+          - path: /hook/
+            pathType: Prefix
+            backend:
+              service:
+                name: webhook-receiver
+                port:
+                  number: 80
