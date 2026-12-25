@@ -6,6 +6,7 @@ metadata:
   namespace: tailscale
 spec:
   interval: 1h
+  driftDetection: { mode: enabled } # undo hand edits to chart objects
   timeout: 10m
   chart:
     spec:

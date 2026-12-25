@@ -71,7 +71,7 @@ GitHub notifies Flux at `https://flux.adrieng.ch/hook/<id>`, signed with the `fl
 | `adrieng-ch/infra`                                                            | `push`    | pull this repo         |
 | each app repo (`cube-db`, `cstimer`, `WCA-Announcements`, `LauzHack-Signage`) | `package` | scan GHCR for new tags |
 
-For a new app, add its ImageRepository to the Receiver in `clusters/kube-01/webhooks.yaml`, then set up the hook on its repo (also after changing the token):
+For a new app, set up the hook on its repo (the Receiver in `clusters/kube-01/webhooks.yaml` already covers every ImageRepository) (also after changing the token):
 
 ```bash
 url="https://flux.adrieng.ch$(kubectl -n flux-system get receiver github -o jsonpath='{.status.webhookPath}')"

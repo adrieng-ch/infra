@@ -38,17 +38,9 @@ spec:
   resources:
     - kind: GitRepository
       name: flux-system
-    # One per image in apps/*/images.yaml; add new apps' images here.
+    # Every image in apps/*/images.yaml, new apps' included.
     - kind: ImageRepository
-      name: cube-db
-    - kind: ImageRepository
-      name: cstimer
-    - kind: ImageRepository
-      name: wca-backend
-    - kind: ImageRepository
-      name: wca-frontend
-    - kind: ImageRepository
-      name: lauzhack-signage
+      name: "*"
 ---
 # Public, at https://flux.adrieng.ch/hook/<id> (the id is in the Receiver's
 # status.webhookPath). Only /hook/ is routed.

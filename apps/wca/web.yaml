@@ -45,7 +45,7 @@ spec:
       containers:
         - name: apps-web
           image: ghcr.io/adrieng-ch/wca-frontend:15-802e05f # {"$imagepolicy": "flux-system:wca-frontend"}
-          imagePullPolicy: Always
+          imagePullPolicy: IfNotPresent # tags are never reused
           envFrom:
             - configMapRef:
                 name: apps-web-config

@@ -27,7 +27,7 @@ spec:
       containers:
         - name: cstimer
           image: ghcr.io/adrieng-ch/cstimer:4-0d4a8ff # {"$imagepolicy": "flux-system:cstimer"}
-          imagePullPolicy: Always
+          imagePullPolicy: IfNotPresent # tags are never reused
           ports:
             - name: http
               containerPort: 8080
