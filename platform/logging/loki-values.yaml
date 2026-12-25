@@ -10,7 +10,7 @@ loki:
     type: filesystem
   schemaConfig:
     configs:
-      - from: "2026-12-25"
+      - from: "2024-01-01" # before any log it will see; a later date rejects older lines
         store: tsdb
         object_store: filesystem
         schema: v13
