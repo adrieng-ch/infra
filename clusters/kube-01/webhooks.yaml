@@ -38,9 +38,12 @@ spec:
   resources:
     - kind: GitRepository
       name: flux-system
-    # Every image in apps/*/images.yaml, new apps' included.
+    # Every image in apps/*/images.yaml, new apps' included. A "*" name needs
+    # a label selector; kustomize-controller puts this one on all it applies.
     - kind: ImageRepository
       name: "*"
+      matchLabels:
+        kustomize.toolkit.fluxcd.io/namespace: flux-system
 ---
 # Public, at https://flux.adrieng.ch/hook/<id> (the id is in the Receiver's
 # status.webhookPath). Only /hook/ is routed.
