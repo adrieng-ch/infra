@@ -34,7 +34,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       initContainers:
         - name: install-bw
-          image: node:22-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914
+          image: node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400
           command:
             [
               npm,
@@ -56,7 +56,7 @@ spec:
             capabilities: { drop: [ALL] }
       containers:
         - name: bitwarden-cli
-          image: node:22-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914 # same digest as the init container
+          image: node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 # same digest as the init container
           command: [/bin/sh, /scripts/entrypoint.sh]
           envFrom: [{ secretRef: { name: bitwarden-cli } }]
           env:
