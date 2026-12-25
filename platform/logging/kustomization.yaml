@@ -1,10 +1,14 @@
-# Logs: Alloy tails every pod's logs through the Kubernetes API and Loki keeps
-# them 7 days. Both run in the monitoring namespace; Grafana has Loki as a data
-# source (Explore → Loki, e.g. {namespace="wca"}).
+# Logs: Alloy sends pod logs, the node's journal and Kubernetes events to Loki,
+# which keeps them 7 days. Loki runs in monitoring, Alloy in node-exporter (it
+# reads the host's disk). Grafana has Loki as a data source (Explore → Loki,
+# e.g. {namespace="wca"}, {job="node/journal"}, {job="kubernetes/events"}).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 resources:
+  - networkpolicy.yaml
+  - rules.yaml
+  - coredns-custom.yaml
   - helmrelease.yaml
 
 configMapGenerator:
@@ -12,7 +16,7 @@ configMapGenerator:
     namespace: monitoring
     files: [values.yaml=loki-values.yaml]
   - name: alloy-values
-    namespace: monitoring
+    namespace: node-exporter
     files: [values.yaml=alloy-values.yaml]
 generatorOptions:
   disableNameSuffixHash: true

@@ -1,0 +1,11 @@
+# k3s's CoreDNS imports /etc/coredns/custom/*.server and *.override from this
+# optional ConfigMap, and warns twice a minute when it is absent (~6k log lines a
+# day). Empty files stop that; real overrides go here too.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: coredns-custom
+  namespace: kube-system
+data:
+  empty.server: "# no extra server blocks"
+  empty.override: "# no overrides"

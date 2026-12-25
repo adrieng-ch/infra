@@ -59,3 +59,80 @@ data:
             annotations:
               summary: '{{ $labels.namespace }} logged more than 10 error lines in 10 minutes (normally almost none).'
               runbook: 'Grafana → Explore → Loki: {namespace="{{ $labels.namespace }}"} |~ "(?i)error"'
+  # Errors the Flux controllers log without failing a reconcile, which the
+  # flux-errors Alert (clusters/kube-01/notifications.yaml) already reports:
+  # e.g. the webhook receiver rejecting its config. Lost watches and leases
+  # during a k3s restart are left out.
+  flux-logs.yaml: |
+    apiVersion: 1
+    groups:
+      - orgId: 1
+        name: flux-logs
+        folder: Alerts
+        interval: 1m
+        rules:
+          - uid: flux-controller-errors
+            title: FluxControllerErrors
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange: { from: 900, to: 0 }
+                datasourceUid: loki
+                model:
+                  refId: A
+                  queryType: instant
+                  expr: 'sum by (container) (count_over_time({namespace="flux-system"} | json | level="error" | msg!="Reconciler error" | logger!~"controller-runtime.cache.UnhandledError|leaderelection" [15m]))'
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  refId: C
+                  type: threshold
+                  expression: A
+                  conditions:
+                    - evaluator: { type: gt, params: [0] }
+            for: 0s
+            noDataState: OK
+            execErrState: Error
+            labels:
+              severity: warning
+            annotations:
+              summary: 'Flux {{ $labels.container }} logged errors in the last 15 minutes.'
+              runbook: 'Grafana → Explore → Loki: {namespace="flux-system"} | json | level="error"'
+  # From the node's journal (platform/logging/alloy-values.yaml): the kernel
+  # killing a process for memory, a container over its limit or the node out of
+  # it. A pod that restarts quickly after one may never trip a crash-loop alert.
+  node-logs.yaml: |
+    apiVersion: 1
+    groups:
+      - orgId: 1
+        name: node-logs
+        folder: Alerts
+        interval: 1m
+        rules:
+          - uid: oom-kills
+            title: OOMKills
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange: { from: 600, to: 0 }
+                datasourceUid: loki
+                model:
+                  refId: A
+                  queryType: instant
+                  expr: 'sum(count_over_time({job="node/journal", unit="kernel"} |~ "(?i)out of memory: killed process" [10m]))'
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  refId: C
+                  type: threshold
+                  expression: A
+                  conditions:
+                    - evaluator: { type: gt, params: [0] }
+            for: 0s
+            noDataState: OK
+            execErrState: Error
+            labels:
+              severity: warning
+            annotations:
+              summary: The kernel killed a process for lack of memory in the last 10 minutes.
+              runbook: 'Grafana → Explore → Loki: {job="node/journal", unit="kernel"} |= "Killed process"; then {job="kubernetes/events"} |= "OOM"'

@@ -15,6 +15,8 @@ loki:
         object_store: filesystem
         schema: v13
         index: { prefix: loki_index_, period: 24h }
+  server:
+    log_level: warn # info logs every query and flush: the top source of lines
   limits_config:
     retention_period: 168h
   compactor:
@@ -31,6 +33,14 @@ singleBinary:
   resources:
     requests: { cpu: 50m, memory: 192Mi }
     limits: { memory: 512Mi }
+
+# Prometheus scrapes Loki; rules.yaml alerts when logs stop arriving.
+monitoring:
+  serviceMonitor: { enabled: true }
+
+# Log alerts are Grafana's (platform/monitoring/grafana-alerts.yaml), not Loki's ruler.
+sidecar:
+  rules: { enabled: false }
 
 # Everything the scalable modes add, off.
 backend: { replicas: 0 }

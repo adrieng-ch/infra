@@ -1,0 +1,24 @@
+# The log pipeline itself: if it breaks, the log alerts in
+# platform/monitoring/grafana-alerts.yaml go quiet instead of firing.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: logging
+  namespace: monitoring
+spec:
+  groups:
+    - name: logging
+      rules:
+        - alert: LogsNotArriving
+          expr: sum(rate(loki_distributor_lines_received_total[15m])) == 0 or absent(loki_distributor_lines_received_total)
+          for: 15m
+          labels: { severity: warning }
+          annotations:
+            summary: Loki has received no log lines for 15 minutes; log alerts can't fire.
+            runbook: kubectl -n node-exporter logs deploy/alloy; kubectl -n monitoring logs loki-0 -c loki
+        - alert: LogsDropped
+          expr: sum(increase(loki_write_dropped_entries_total[15m])) > 0
+          labels: { severity: warning }
+          annotations:
+            summary: Alloy dropped {{ $value | humanize }} log lines in 15 minutes instead of sending them to Loki.
+            runbook: kubectl -n node-exporter logs deploy/alloy (the reason label says why)

@@ -1,0 +1,21 @@
+# Alloy (node-exporter namespace) pushes to Loki, behind monitoring's
+# default-deny (platform/monitoring/networkpolicy.yaml).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-alloy-to-loki
+  namespace: monitoring
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: loki
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: node-exporter
+      ports:
+        - protocol: TCP
+          port: 3100
