@@ -17,6 +17,33 @@ spec:
             summary: No cloudflared replica has a connection to Cloudflare; every public hostname is down.
             runbook: kubectl -n cloudflared logs deploy/cloudflared (docs/01-kubernetes.md, 9.3)
 
+    # Per app, from Traefik (platform/traefik/podmonitor.yaml). `service` is the
+    # backend, e.g. wca-apps-web-80@kubernetes. Both need some traffic first, so a
+    # couple of failed requests on a quiet app don't page.
+    - name: apps
+      rules:
+        - alert: AppHighErrorRate
+          expr: |
+            sum by (service) (increase(traefik_service_requests_total{code=~"5.."}[10m])) > 5
+            and
+            sum by (service) (rate(traefik_service_requests_total{code=~"5.."}[10m]))
+              / sum by (service) (rate(traefik_service_requests_total[10m])) > 0.05
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: More than 5% of requests to {{ $labels.service }} fail with a 5xx.
+            runbook: kubectl logs in the app's namespace; Traefik dashboard in Grafana
+        - alert: AppSlow
+          expr: |
+            histogram_quantile(0.95, sum by (service, le) (rate(traefik_service_request_duration_seconds_bucket[10m]))) > 2
+            and
+            sum by (service) (increase(traefik_service_requests_total[10m])) > 20
+          for: 15m
+          labels: { severity: warning }
+          annotations:
+            summary: The slowest 5% of requests to {{ $labels.service }} take over 2 s.
+            runbook: Traefik dashboard in Grafana, then the app's pod CPU/memory
+
     - name: secrets
       rules:
         - alert: ExternalSecretNotSynced

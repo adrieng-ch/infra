@@ -23,6 +23,13 @@ configMapGenerator:
     options:
       labels:
         grafana_dashboard: "1"
+  # Traefik's official dashboard (grafana.com 17346), with the data source filled in.
+  - name: traefik-grafana-dashboard
+    namespace: monitoring
+    files: [dashboards/traefik.json]
+    options:
+      labels:
+        grafana_dashboard: "1"
 generatorOptions:
   disableNameSuffixHash: true
   labels:

@@ -1,0 +1,14 @@
+# Requests, status codes and latency per backend Service, from k3s's Traefik
+# (metrics are on by default). Feeds the Traefik dashboard and the app alerts
+# in platform/monitoring/rules.yaml.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: traefik
+  podMetricsEndpoints:
+    - port: metrics
