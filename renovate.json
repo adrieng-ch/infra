@@ -74,6 +74,13 @@
       "matchDepNames": ["!k3s-io/k3s"],
       "automerge": true,
       "platformAutomerge": false
+    },
+    {
+      "description": "Date-versioned tools (year.month.build): every monthly release looks like a minor bump, so automerge those too",
+      "matchDepNames": ["cloudflare/cloudflared", "@bitwarden/cli"],
+      "matchUpdateTypes": ["minor"],
+      "automerge": true,
+      "platformAutomerge": false
     }
   ]
 }
