@@ -7,8 +7,8 @@ metadata:
   # (8MB uploads), and the server's 25 s pings keep WebSockets inside Cloudflare's
   # 100 s idle limit.
 spec:
-  # k3s's bundled Traefik. The kube-01 tunnel routes this hostname here; it also
-  # needs a proxied CNAME to that tunnel (other tunnels share adrieng.ch).
+  # k3s's bundled Traefik. The *.adrieng.ch DNS record and the tunnel's wildcard
+  # route bring this hostname here; no record of its own needed.
   ingressClassName: traefik
   rules:
     - host: lauzhack.adrieng.ch

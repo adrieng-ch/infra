@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Nightly backup of the k3s datastore and the keys needed to restore it, encrypted
+# Nightly backup of the k3s datastore, the keys needed to restore it and the
+# signage volume, encrypted
 # with age and uploaded to R2. Installed by node/k3s-backup/README.md; restore
 # steps are in docs/03-backup-restore.md.
 #
@@ -34,6 +35,13 @@ else
 fi
 cp -a "$SERVER_DIR/token" "$SERVER_DIR/cred" "$WORK_DIR/stage/"
 cp -a /etc/rancher/k3s/config.yaml "$WORK_DIR/stage/"
+
+# The signage app's volume (state, uploads): unlike Postgres it has no backup of
+# its own. local-path keeps it under storage/. Fail loudly if it isn't found.
+shopt -s nullglob
+volumes=(/var/lib/rancher/k3s/storage/*_lauzhack_signage-data)
+((${#volumes[@]} == 1)) || { echo "expected 1 signage-data volume, found ${#volumes[@]}" >&2; exit 1; }
+cp -a "${volumes[0]}" "$WORK_DIR/stage/signage-data"
 
 tar -C "$WORK_DIR/stage" -czf - . | age -r "$AGE_RECIPIENT" >"$WORK_DIR/$NAME"
 rm -rf "$WORK_DIR/stage"

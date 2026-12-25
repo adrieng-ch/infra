@@ -12,6 +12,7 @@ This guide covers what is backed up, where it goes, and the exact steps for each
 | App secrets                  | Vaultwarden (hosted) + your encrypted exports       | `vault.vaultwarden.uk`, laptop | -       | ESO re-syncs them                 |
 | Postgres (all app databases) | Barman Cloud plugin: WAL continuously, base nightly | R2 `kube-01-postgres`          | 30 days | any point in time, up to ~5 min ago (section 3) |
 | k3s datastore + keys         | `node/k3s-backup` timer, age-encrypted              | R2 `kube-01-k3s`               | 30 days | the cluster's objects (section 5) |
+| Signage volume (`signage-data`) | same archive as the k3s datastore               | R2 `kube-01-k3s`               | 30 days | state and uploads (section 5.1)   |
 | The two bootstrap secrets    | break-glass kit                                     | personal vault + offline copy  | -       | `kubectl create secret`           |
 
 Not backed up: Prometheus history (7 days, rebuilt from scratch) and the cloudflared and Tailscale state (both re-register on their own).
@@ -143,7 +144,7 @@ Last tested: 2026-12-24, full restore from R2 in about a minute; every row up to
 
 ## 5. Restore the k3s datastore
 
-The archive holds `state.db` (every Kubernetes object, including Secrets encrypted at rest), `token`, `cred/` (the encryption key) and `config.yaml`. It does **not** hold volume data: Postgres comes back from its own backups.
+The archive holds `state.db` (every Kubernetes object, including Secrets encrypted at rest), `token`, `cred/` (the encryption key) and `config.yaml`. It also holds `signage-data/`, the signage app's volume (section 5.1). It holds no other volume data: Postgres comes back from its own backups.
 
 On your laptop, download and decrypt the archive:
 
@@ -173,6 +174,19 @@ sudo rm -rf /tmp/k3s-restore
 
 Objects created after the backup are gone. Flux re-applies everything in git on top within minutes; `flux reconcile kustomization flux-system --with-source` does it now.
 
+### 5.1 Restore the signage volume
+
+Decrypt an archive as above, then copy `signage-data/` over the volume while the app is stopped:
+
+```bash
+kubectl -n lauzhack scale deploy/signage --replicas=0
+V=$(sudo sh -c 'ls -d /var/lib/rancher/k3s/storage/*_lauzhack_signage-data')
+sudo find "$V" -mindepth 1 -delete && sudo cp -a /tmp/k3s-restore/signage-data/. "$V/"
+kubectl -n lauzhack scale deploy/signage --replicas=1
+```
+
+On a new node, wait until Flux has created the (empty) volume and the pod is running first.
+
 ## 6. The node is gone
 
 1. **New server:** follow [00-server-from-scratch.md](00-server-from-scratch.md) and [01-kubernetes.md](01-kubernetes.md) sections 1 and 2. Use the same hostname, so the tailnet name and the `tls-san` entries stay valid.
@@ -180,5 +194,6 @@ Objects created after the backup are gone. Flux re-applies everything in git on 
 3. **Postgres:** add the `bootstrap.recovery` block from 3.1 to `postgres-cluster.yaml` **before** bootstrapping, so the new cluster is created from the backups instead of empty.
 4. **`./bootstrap.sh`**. It needs the new cluster's deploy key first ([04-flux.md](04-flux.md), section 2). Flux then brings up the platform in order and deploys every app from `apps/`; follow it with `flux get kustomizations --watch`.
 5. **Node backups:** reinstall the k3s backup timer (`node/k3s-backup/README.md`).
+6. **Signage:** restore its volume from the newest k3s archive (5.1).
 
 The new node joins the tailnet as a new device. Delete the old `kube-01` entry in the Tailscale admin console first, so the new one gets the same name.

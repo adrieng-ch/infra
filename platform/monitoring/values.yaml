@@ -8,6 +8,18 @@ kubeControllerManager: { enabled: false }
 kubeScheduler: { enabled: false }
 kubeProxy: { enabled: false }
 kubeEtcd: { enabled: false }
+# Same single process: the kubelet's /metrics also returns every apiserver and
+# etcd (kine) series, already scraped by the apiserver job. Dropping the copies
+# saves ~77k of ~178k series. The first rule is the chart's default, kept.
+kubelet:
+  serviceMonitor:
+    metricRelabelings:
+      - action: drop
+        sourceLabels: [__name__, le]
+        regex: (csi_operations|storage_operation_duration)_seconds_bucket;(0.25|2.5|15|25|120|600)(\.0)?
+      - action: drop
+        sourceLabels: [__name__]
+        regex: (apiserver|etcd)_.+
 defaultRules:
   rules:
     etcd: false
@@ -114,9 +126,13 @@ grafana:
     # (grafana-alerts.yaml).
     alerts:
       enabled: true
+    # The three sidecars (dashboards, datasources, alerts) use ~80Mi each.
+    resources:
+      requests: { cpu: 5m, memory: 96Mi }
+      limits: { memory: 160Mi }
   resources:
-    requests: { cpu: 10m, memory: 256Mi }
-    limits: { memory: 512Mi }
+    requests: { cpu: 10m, memory: 384Mi }
+    limits: { memory: 768Mi } # used ~480Mi, over the 512Mi limit's GOMEMLIMIT
 
 prometheusOperator:
   resources:

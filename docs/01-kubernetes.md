@@ -69,7 +69,7 @@ You need one Linux server, a domain whose DNS is hosted on Cloudflare, and a wor
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `<CLOUDFLARED_VERSION>` | [cloudflared releases](https://github.com/cloudflare/cloudflared/releases)                                                                             |
 | `<ESO_CHART_VERSION>`   | [External Secrets releases](https://github.com/external-secrets/external-secrets/releases) (needs ≥ 0.17 for the `external-secrets.io/v1` API)         |
-| `<BW_CLI_VERSION>`      | [@bitwarden/cli on npm](https://www.npmjs.com/package/@bitwarden/cli)                                                                                  |
+| `<BW_CLI_VERSION>`      | [@bitwarden/cli on npm](https://www.npmjs.com/package/@bitwarden/cli), written in `package.json` (step 7.2)                                            |
 | `node:22-alpine`        | Base image for the CLI pod; pin it as `node:22-alpine@sha256:...` with the digest from [Docker Hub](https://hub.docker.com/_/node/tags?name=22-alpine) |
 
 Keep every manifest from this guide in a git repo (for example this `infra/` folder: shared components under `platform/<component>/`, per-app resources under `apps/<app>/`) so the cluster can be rebuilt. In this repo, `./bootstrap.sh` applies everything in order once k3s is up and the two manual secrets exist; see the [README](../README.md).
@@ -346,7 +346,7 @@ The controller pods carry the label `app.kubernetes.io/name=external-secrets`. T
 
 A `bitwarden-cli` pod logs in as the service account, unlocks the vault, and serves it on port 8087. ESO's webhook provider calls that API, and a NetworkPolicy makes sure only ESO can reach it. The design follows the [ESO Bitwarden example](https://external-secrets.io/latest/examples/bitwarden/).
 
-No custom image is needed. The pod runs the official `node` image: an init container installs a pinned `@bitwarden/cli` from npm into a shared volume, and the start-up script comes from a ConfigMap. The only code that touches your unlocked vault is the official Node image and Bitwarden's own npm package.
+No custom image is needed. The pod runs the official `node` image: an init container installs `@bitwarden/cli` from npm into a shared volume with `npm ci`, and the start-up script comes from a ConfigMap. `npm ci` installs exactly the versions and hashes in a committed `package-lock.json` and runs no package scripts. That matters here: a plain `npm install` resolves the CLI's ~200 dependencies afresh on every pod start, so a bad release of any of them would run in the one pod that holds your unlocked vault.
 
 **7.1 Credentials (manual secret 2)**
 
@@ -360,7 +360,27 @@ kubectl -n external-secrets create secret generic bitwarden-cli \
 
 The CLI reaches the hosted instance outbound over HTTPS. The NetworkPolicy below only restricts _ingress_ to the pod, so it doesn't block that.
 
-**7.2 ConfigMap, Deployment, Service, NetworkPolicy** — `bitwarden-cli.yaml`. Replace `<BW_CLI_VERSION>` in the init container's command, and pin both `image:` lines to the same digest.
+**7.2 Lockfile, ConfigMap, Deployment, Service, NetworkPolicy.** First the CLI's lockfile, in `bitwarden-cli/` next to the manifest:
+
+```bash
+mkdir bitwarden-cli && cd bitwarden-cli
+echo '{"private": true, "dependencies": {"@bitwarden/cli": "<BW_CLI_VERSION>"}}' > package.json
+npm install --package-lock-only --ignore-scripts   # writes package-lock.json, installs nothing
+cd ..
+```
+
+Then `kustomization.yaml` turns both files into a ConfigMap. Its name gets a content hash, so a version bump restarts the pod:
+
+```yaml
+resources:
+  - bitwarden-cli.yaml
+configMapGenerator:
+  - name: bitwarden-cli-package
+    namespace: external-secrets
+    files: [bitwarden-cli/package.json, bitwarden-cli/package-lock.json]
+```
+
+And `bitwarden-cli.yaml`. Pin both `image:` lines to the same digest.
 
 ```yaml
 apiVersion: v1
@@ -370,7 +390,7 @@ data:
   entrypoint.sh: |
     #!/bin/sh
     set -eu
-    export PATH="/opt/bw/bin:$PATH"
+    export PATH="/opt/bw/node_modules/.bin:$PATH"
     # /tmp is an emptyDir that survives container restarts, so a previous
     # session may still be logged in; config server refuses to run then.
     bw logout >/dev/null 2>&1 || true
@@ -402,20 +422,16 @@ spec:
         - name: install-bw
           image: node:22-alpine # pin: node:22-alpine@sha256:...
           command:
-            [
-              npm,
-              install,
-              --global,
-              --prefix,
-              /opt/bw,
-              "@bitwarden/cli@<BW_CLI_VERSION>",
-            ]
+            - sh
+            - -c
+            - cp /pkg/package.json /pkg/package-lock.json /opt/bw/ && npm ci --prefix /opt/bw --omit=dev --ignore-scripts --no-audit --no-fund
           env:
             - { name: NPM_CONFIG_CACHE, value: /tmp/.npm }
             - { name: NPM_CONFIG_UPDATE_NOTIFIER, value: "false" }
           volumeMounts:
             - { name: bw, mountPath: /opt/bw }
             - { name: tmp, mountPath: /tmp }
+            - { name: package, mountPath: /pkg, readOnly: true }
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -466,6 +482,8 @@ spec:
           emptyDir: {}
         - name: scripts
           configMap: { name: bitwarden-cli-entrypoint }
+        - name: package
+          configMap: { name: bitwarden-cli-package } # kustomize adds the hash
 ---
 apiVersion: v1
 kind: Service
@@ -489,14 +507,14 @@ spec:
 ```
 
 ```bash
-kubectl apply -f platform/external-secrets/stores/bitwarden-cli.yaml
-kubectl -n external-secrets logs deploy/bitwarden-cli -c install-bw    # "added N packages"
+kubectl apply -k platform/external-secrets/stores
+kubectl -n external-secrets logs deploy/bitwarden-cli -c install-bw    # "added N packages in ..."
 kubectl -n external-secrets logs deploy/bitwarden-cli                  # "Listening on all:8087" or similar
 ```
 
-Each pod start downloads the CLI from npm, which takes 20 to 60 seconds; the startup probe allows 150. To upgrade the CLI, change the version and re-apply.
+Each pod start downloads the CLI from npm, which takes 20 to 60 seconds; the startup probe allows 150. To upgrade the CLI, change the version in `package.json` and rerun the `npm install --package-lock-only` line (in this repo, Renovate does both), then re-apply.
 
-**7.3 ClusterSecretStores.** Each store reads one part of a vault item: login fields, custom fields, or notes. In every `ExternalSecret`, `remoteRef.key` is the item ID and `remoteRef.property` is the field name.
+**7.3 ClusterSecretStores.** Each store reads one part of a vault item: login fields or custom fields. (A third store for secure notes would use `jsonPath: "$.data.notes"`; nothing here needs one.) In every `ExternalSecret`, `remoteRef.key` is the item ID and `remoteRef.property` is the field name.
 
 ```yaml
 apiVersion: external-secrets.io/v1
@@ -520,17 +538,6 @@ spec:
       headers: { Content-Type: application/json }
       result:
         jsonPath: '$.data.fields[?@.name=="{{ .remoteRef.property }}"].value'
----
-apiVersion: external-secrets.io/v1
-kind: ClusterSecretStore
-metadata: { name: bitwarden-notes }
-spec:
-  provider:
-    webhook:
-      url: "http://bitwarden-cli.external-secrets.svc.cluster.local:8087/object/item/{{ .remoteRef.key }}"
-      headers: { Content-Type: application/json }
-      result:
-        jsonPath: "$.data.notes"
 ```
 
 ```bash

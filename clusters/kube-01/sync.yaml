@@ -9,7 +9,7 @@ spec:
   url: ssh://git@github.com/adrieng-ch/infra
   ref:
     branch: main
-  interval: 1m
+  interval: 10m # pushes arrive by webhook (webhooks.yaml); this is the fallback
   secretRef:
     name: flux-system
 ---

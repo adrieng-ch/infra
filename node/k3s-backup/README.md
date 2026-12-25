@@ -1,10 +1,11 @@
 # k3s datastore backup
 
 A systemd timer on `kube-01` that takes a consistent copy of the k3s datastore
-every night, plus `server/token`, `server/cred/` and `config.yaml`. It encrypts
+every night, plus `server/token`, `server/cred/`, `config.yaml` and the
+signage app's volume (`signage-data`, which has no other backup). It encrypts
 the archive with [age](https://age-encryption.org) and uploads it to the R2
 bucket `kube-01-k3s`. Postgres has its own backups (`platform/databases`), so
-this only covers the Kubernetes objects.
+this only covers the Kubernetes objects and that one volume.
 
 ## Install
 
@@ -42,5 +43,5 @@ Then check the backup exists and decrypts. This is the important part:
 ```bash
 rclone ls r2:kube-01-k3s    # with the same RCLONE_CONFIG_R2_* variables, or the dashboard
 age -d -i k3s-backup.agekey kube-01-....tar.gz.age | tar -tzf -
-# ./state.db  ./token  ./cred/...  ./config.yaml
+# ./state.db  ./token  ./cred/...  ./config.yaml  ./signage-data/...
 ```

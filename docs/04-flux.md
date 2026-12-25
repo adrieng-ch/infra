@@ -10,7 +10,7 @@ Flux runs in the cluster, watches the `main` branch of this repo and applies wha
 2. GitHub tells Flux about the new image (section 5), Flux scans GHCR and commits the newest tag to the line marked `$imagepolicy` in the app's manifest here.
 3. GitHub tells Flux about that commit; Flux applies it and waits for the rollout. The commit gets a green or red check on GitHub per Kustomization.
 
-From push to running is the CI build plus about a minute. If a webhook is lost, Flux's own polling catches up: GHCR every 2 minutes, tag commits every 5, this repo every minute.
+From push to running is the CI build plus about a minute. If a webhook is lost, Flux's own polling catches up: GHCR every 30 minutes, tag commits every 5, this repo every 10.
 
 App repos need no cluster login. Because Flux commits here too, run `git pull` before you push.
 

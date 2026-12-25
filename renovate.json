@@ -11,14 +11,6 @@
   },
   "customManagers": [
     {
-      "description": "Bitwarden CLI installed from npm by the bitwarden-cli init container",
-      "customType": "regex",
-      "managerFilePatterns": ["/^platform/external-secrets/stores/bitwarden-cli\\.yaml$/"],
-      "matchStrings": ["\"@bitwarden/cli@(?<currentValue>[^\"]+)\""],
-      "datasourceTemplate": "npm",
-      "depNameTemplate": "@bitwarden/cli"
-    },
-    {
       "description": "CloudNativePG Postgres image (imageName is not a standard image field)",
       "customType": "regex",
       "managerFilePatterns": ["/^platform/databases/postgres-cluster\\.yaml$/"],
@@ -74,6 +66,11 @@
       "matchDepNames": ["!k3s-io/k3s"],
       "automerge": true,
       "platformAutomerge": false
+    },
+    {
+      "description": "The Bitwarden CLI runs in the pod that holds the unlocked vault: wait 3 days, so a bad release is pulled before we install it",
+      "matchDepNames": ["@bitwarden/cli"],
+      "minimumReleaseAge": "3 days"
     },
     {
       "description": "Date-versioned tools (year.month.build): every monthly release looks like a minor bump, so automerge those too",
