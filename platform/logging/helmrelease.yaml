@@ -5,6 +5,7 @@ metadata:
   namespace: monitoring
 spec:
   interval: 1h
+  driftDetection: { mode: enabled } # undo hand edits to chart objects
   timeout: 10m
   chart:
     spec:
@@ -31,6 +32,7 @@ metadata:
   namespace: monitoring
 spec:
   interval: 1h
+  driftDetection: { mode: enabled } # undo hand edits to chart objects
   timeout: 10m
   chart:
     spec:

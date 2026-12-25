@@ -72,7 +72,7 @@ spec:
       containers:
         - name: signage
           image: ghcr.io/adrieng-ch/lauzhack-signage:55-cb73b7d # {"$imagepolicy": "flux-system:lauzhack-signage"}
-          imagePullPolicy: Always
+          imagePullPolicy: IfNotPresent # tags are never reused
           envFrom:
             - configMapRef:
                 name: signage-config

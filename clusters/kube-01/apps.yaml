@@ -10,7 +10,7 @@ spec:
     name: flux-system
   path: ./apps/cube-db
   interval: 10m
-  retryInterval: 2m
+  retryInterval: 30s
   timeout: 3m
   prune: true
   wait: true
@@ -26,7 +26,7 @@ spec:
     name: flux-system
   path: ./apps/wca
   interval: 10m
-  retryInterval: 2m
+  retryInterval: 30s
   timeout: 3m
   prune: true
   wait: true
@@ -42,7 +42,7 @@ spec:
     name: flux-system
   path: ./apps/lauzhack
   interval: 10m
-  retryInterval: 2m
+  retryInterval: 30s
   timeout: 3m
   prune: true
   wait: true
