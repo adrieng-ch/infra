@@ -1,0 +1,46 @@
+# Alert rules evaluated by Grafana, for what Prometheus can't see: log contents.
+# They go to Alertmanager, then Discord, like the rules in rules.yaml. Rules made
+# in the Grafana UI work too, but live only in Grafana; put lasting ones here.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-alerts
+  namespace: monitoring
+  labels:
+    grafana_alert: "1"
+data:
+  app-logs.yaml: |
+    apiVersion: 1
+    groups:
+      - orgId: 1
+        name: app-logs
+        folder: Alerts
+        interval: 1m
+        rules:
+          - uid: app-error-logs
+            title: AppErrorLogs
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange: { from: 600, to: 0 }
+                datasourceUid: loki
+                model:
+                  refId: A
+                  queryType: instant
+                  expr: 'sum by (namespace) (count_over_time({namespace=~"wca|lauzhack|cube-db"} |~ "(?i)(error|panic|fatal)" [10m]))'
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  refId: C
+                  type: threshold
+                  expression: A
+                  conditions:
+                    - evaluator: { type: gt, params: [10] }
+            for: 5m
+            noDataState: OK
+            execErrState: Error
+            labels:
+              severity: warning
+            annotations:
+              summary: '{{ $labels.namespace }} logged more than 10 error lines in 10 minutes (normally almost none).'
+              runbook: 'Grafana → Explore → Loki: {namespace="{{ $labels.namespace }}"} |~ "(?i)error"'

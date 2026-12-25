@@ -110,6 +110,14 @@ grafana:
   sidecar:
     dashboards:
       searchNamespace: ALL
+    # Alerts made in Grafana (log queries, or by hand in the UI) go to this
+    # Alertmanager too, so they reach Discord the same way, with the same silences.
+    datasources:
+      alertmanager:
+        handleGrafanaManagedAlerts: true
+    # Alert rules from ConfigMaps labelled grafana_alert=1 (grafana-alerts.yaml).
+    alerts:
+      enabled: true
   resources:
     requests: { cpu: 10m, memory: 256Mi }
     limits: { memory: 512Mi }
