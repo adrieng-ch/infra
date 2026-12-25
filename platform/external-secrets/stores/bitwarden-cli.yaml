@@ -42,7 +42,7 @@ spec:
               --global,
               --prefix,
               /opt/bw,
-              "@bitwarden/cli@2026.10.0",
+              "@bitwarden/cli@2026.11.2",
             ]
           env:
             - { name: NPM_CONFIG_CACHE, value: /tmp/.npm }
