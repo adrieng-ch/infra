@@ -1,0 +1,43 @@
+# Helm values for grafana/loki (version pinned in helmrelease.yaml): one process,
+# logs on the node's disk, 7 days kept. Grafana queries it at http://loki:3100.
+deploymentMode: SingleBinary
+
+loki:
+  auth_enabled: false
+  commonConfig:
+    replication_factor: 1
+  storage:
+    type: filesystem
+  schemaConfig:
+    configs:
+      - from: "2026-12-25"
+        store: tsdb
+        object_store: filesystem
+        schema: v13
+        index: { prefix: loki_index_, period: 24h }
+  limits_config:
+    retention_period: 168h
+  compactor:
+    retention_enabled: true
+    delete_request_store: filesystem
+  podSecurityContext:
+    seccompProfile: { type: RuntimeDefault }
+
+singleBinary:
+  replicas: 1
+  persistence:
+    storageClass: local-path
+    size: 10Gi
+  resources:
+    requests: { cpu: 50m, memory: 192Mi }
+    limits: { memory: 512Mi }
+
+# Everything the scalable modes add, off.
+backend: { replicas: 0 }
+read: { replicas: 0 }
+write: { replicas: 0 }
+gateway: { enabled: false }
+chunksCache: { enabled: false }
+resultsCache: { enabled: false }
+lokiCanary: { enabled: false }
+test: { enabled: false }

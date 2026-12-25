@@ -14,5 +14,6 @@ resources:
   - platform/cnpg
   - platform/databases
   - platform/monitoring
+  - platform/logging
   - platform/system-upgrade
   - clusters/kube-01 # Flux itself; it applies apps/ too

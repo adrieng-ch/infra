@@ -87,6 +87,12 @@ alertmanager:
 # Reachable only on the tailnet, at https://grafana.<tailnet>.ts.net (Tailscale
 # Ingress, which also gets the certificate).
 grafana:
+  # Logs, from platform/logging.
+  additionalDataSources:
+    - name: Loki
+      type: loki
+      uid: loki
+      url: http://loki.monitoring.svc:3100
   admin:
     existingSecret: grafana-admin # secrets.yaml
     userKey: admin-user
