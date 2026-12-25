@@ -119,6 +119,8 @@ kube-state-metrics:
     limits: { memory: 128Mi }
 
 prometheus-node-exporter:
+  # Its own namespace: it needs host access, which monitoring's Pod Security level refuses.
+  namespaceOverride: node-exporter
   resources:
     requests: { cpu: 10m, memory: 32Mi }
     limits: { memory: 64Mi }

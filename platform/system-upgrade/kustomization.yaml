@@ -9,3 +9,15 @@ resources:
   - https://github.com/rancher/system-upgrade-controller/releases/download/v0.20.2/crd.yaml
   - https://github.com/rancher/system-upgrade-controller/releases/download/v0.20.2/system-upgrade-controller.yaml
   - plan.yaml
+
+patches:
+  # Pod Security: the controller mounts host paths and its upgrade jobs replace
+  # the k3s binary on the node, so only "privileged" allows them.
+  - target: { kind: Namespace, name: system-upgrade }
+    patch: |
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: system-upgrade
+        labels:
+          pod-security.kubernetes.io/enforce: privileged

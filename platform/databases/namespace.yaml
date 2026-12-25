@@ -5,3 +5,6 @@ metadata:
   annotations:
     # Never pruned by Flux: deleting it would delete the Postgres volume.
     kustomize.toolkit.fluxcd.io/prune: disabled
+  labels:
+    # Pod Security: pods must run as non-root, with no privileges or host access.
+    pod-security.kubernetes.io/enforce: restricted

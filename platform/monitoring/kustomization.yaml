@@ -3,6 +3,7 @@ kind: Kustomization
 
 # The namespace and the CRDs come first, from platform/crds.
 resources:
+  - node-exporter-namespace.yaml
   - networkpolicy.yaml
   - secrets.yaml
   - rules.yaml

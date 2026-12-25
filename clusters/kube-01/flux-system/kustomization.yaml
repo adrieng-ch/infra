@@ -8,6 +8,7 @@ resources:
 
 patches:
   # ESO puts the `ghcr-secret` pull secret here, to list our private images' tags.
+  # The controllers already meet the "restricted" Pod Security level.
   - target: { kind: Namespace, name: flux-system }
     patch: |
       apiVersion: v1
@@ -16,6 +17,7 @@ patches:
         name: flux-system
         labels:
           ghcr-pull: "true"
+          pod-security.kubernetes.io/enforce: restricted
   # Sized for one small node. Go's memory limit follows limits.memory.
   - target: { kind: Deployment }
     patch: |

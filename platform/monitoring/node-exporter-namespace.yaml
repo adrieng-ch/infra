@@ -1,0 +1,8 @@
+# node-exporter reads the node's own stats, so it needs the host's network and
+# PID namespaces and hostPath mounts: only "privileged" allows that.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: node-exporter
+  labels:
+    pod-security.kubernetes.io/enforce: privileged

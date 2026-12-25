@@ -31,6 +31,7 @@ spec:
         runAsUser: 1000 # the image's built-in "node" user
         runAsGroup: 1000
         fsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
       initContainers:
         - name: install-bw
           image: node:22-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914
