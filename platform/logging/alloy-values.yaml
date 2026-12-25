@@ -1,6 +1,11 @@
-# Helm values for grafana/alloy (version pinned in helmrelease.yaml). It tails
-# every pod's logs through the Kubernetes API (no host access, so the
-# namespace's "restricted" Pod Security level holds) and sends them to Loki.
+# Helm values for grafana/alloy (version pinned in helmrelease.yaml). It sends
+# three things to Loki:
+# - every pod's logs, tailed through the Kubernetes API;
+# - the node's systemd journal (k3s, the backup timer, sshd, kernel OOM kills),
+#   read from the host's disk;
+# - Kubernetes events, which k3s deletes after an hour.
+# Reading the host's disk needs root and hostPath mounts, so it runs in the
+# node-exporter namespace, the only "privileged" one.
 global:
   podSecurityContext:
     seccompProfile: { type: RuntimeDefault }
@@ -10,17 +15,34 @@ crds:
 
 controller:
   type: deployment
-  replicas: 1
+  replicas: 1 # more would send every event twice
+  volumes:
+    extra:
+      - name: journal
+        hostPath: { path: /var/log/journal, type: Directory }
+      - name: machine-id
+        hostPath: { path: /etc/machine-id, type: File }
+      # Read positions, kept across restarts so nothing is sent twice.
+      - name: data
+        hostPath: { path: /var/lib/alloy, type: DirectoryOrCreate }
+
+serviceMonitor:
+  enabled: true
 
 alloy:
+  storagePath: /var/lib/alloy
+  mounts:
+    extra:
+      - { name: journal, mountPath: /var/log/journal, readOnly: true }
+      - { name: machine-id, mountPath: /etc/machine-id, readOnly: true }
+      - { name: data, mountPath: /var/lib/alloy }
   securityContext:
-    runAsNonRoot: true
-    runAsUser: 473
+    runAsUser: 0 # the journal is root:systemd-journal 0640
     allowPrivilegeEscalation: false
     capabilities: { drop: [ALL] }
   resources:
-    requests: { cpu: 20m, memory: 96Mi }
-    limits: { memory: 256Mi }
+    requests: { cpu: 20m, memory: 128Mi }
+    limits: { memory: 320Mi }
   configMap:
     content: |
       discovery.kubernetes "pods" {
@@ -50,6 +72,40 @@ alloy:
 
       loki.source.kubernetes "pods" {
         targets    = discovery.relabel.pods.output
+        forward_to = [loki.write.default.receiver]
+      }
+
+      // Grafana: {job="node/journal", unit="k3s.service"}
+      loki.relabel "journal" {
+        forward_to = []
+        rule {
+          source_labels = ["__journal__systemd_unit"]
+          target_label  = "unit"
+        }
+        rule {
+          source_labels = ["__journal__transport"]
+          regex         = "kernel"
+          target_label  = "unit"
+          replacement   = "kernel"
+        }
+        rule {
+          source_labels = ["__journal_priority_keyword"]
+          target_label  = "level"
+        }
+      }
+
+      loki.source.journal "node" {
+        path          = "/var/log/journal"
+        max_age       = "24h" // on first start; afterwards from the saved position
+        relabel_rules = loki.relabel.journal.rules
+        labels        = { job = "node/journal" }
+        forward_to    = [loki.write.default.receiver]
+      }
+
+      // Grafana: {job="kubernetes/events", namespace="wca"}
+      loki.source.kubernetes_events "cluster" {
+        job_name   = "kubernetes/events"
+        log_format = "logfmt"
         forward_to = [loki.write.default.receiver]
       }
 
