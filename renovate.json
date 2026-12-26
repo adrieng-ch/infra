@@ -34,6 +34,23 @@
       "matchStrings": ["system-upgrade-controller/releases/download/(?<currentValue>v[^/]+)/"],
       "datasourceTemplate": "github-releases",
       "depNameTemplate": "rancher/system-upgrade-controller"
+    },
+    {
+      "description": "kustomize in CI (its release tags are kustomize/vX.Y.Z)",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/validate\\.yaml$/"],
+      "matchStrings": ["KUSTOMIZE_VERSION: (?<currentValue>v\\S+)"],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "kubernetes-sigs/kustomize",
+      "extractVersionTemplate": "^kustomize/(?<version>v.+)$"
+    },
+    {
+      "description": "kubeconform in CI",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/validate\\.yaml$/"],
+      "matchStrings": ["KUBECONFORM_VERSION: (?<currentValue>v\\S+)"],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "yannh/kubeconform"
     }
   ],
   "packageRules": [

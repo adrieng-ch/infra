@@ -11,6 +11,7 @@ This guide picks up after [01-kubernetes.md](01-kubernetes.md). The cluster then
 | CloudNativePG + Barman    | The `db-postgres` cluster, continuous backups to R2               | cnpg-system    | `platform/cnpg`               |
 | Shared Postgres           | One database and login role per app                               | databases      | `platform/databases`          |
 | kube-prometheus-stack     | Prometheus, Alertmanager → Discord, Grafana on the tailnet        | monitoring     | `platform/monitoring`         |
+| Loki + Alloy              | 7 days of pod logs, node journal and Kubernetes events in Grafana | monitoring, node-exporter | `platform/logging` |
 | system-upgrade-controller | k3s upgrades from a version number in git                         | system-upgrade | `platform/system-upgrade`     |
 
 ## 1. Before Flux installs them
@@ -23,10 +24,15 @@ Everything below comes from Vaultwarden through ESO, except two values that live
 | -------------------- | ----- | ------------------------------------------------------------------------- | ----------------------- |
 | `tailscale-operator` | Login | username = OAuth client ID, password = client secret (`tskey-client-...`) | Tailscale operator      |
 | `r2-postgres-backup` | Login | username = R2 access key ID, password = secret access key                 | Postgres backups        |
-| `alertmanager`       | any   | custom fields `discord_webhook_url`, `healthchecks_url`                   | Alertmanager            |
+| `alertmanager`       | any   | custom fields `discord_webhook_url`, `healthchecks_url`                   | Alertmanager, Flux      |
 | `grafana-admin`      | Login | username = `admin`, password = long random                                | Grafana                 |
 | `postgres-<app>`     | Login | username = app name, password = long random alphanumeric                  | one per app (section 4) |
 | `ghcr-pull`          | Login | username = GitHub user, password = classic PAT with only `read:packages`  | private images          |
+| `flux-webhook`       | Login | password = long random; signs GitHub's webhooks                           | Flux ([04](04-flux.md), section 5) |
+| `flux-github-status` | Login | password = fine-grained token, only "Commit statuses: Read and write" on this repo | commit checks |
+| `backend-wca`        | any   | custom fields `WCA_CLIENT_ID`, `WCA_CLIENT_SECRET`, `SESSION_SECRET`      | wca                     |
+| `backend-cube-db`    | any   | custom field `API_TOKEN` (16+ characters)                                 | cube-db                 |
+| `backend-lauzhack`   | any   | custom field `ADMIN_TOKEN`                                                | lauzhack                |
 
 The items are looked up **by name**, so each name must match exactly one item the account can see.
 
@@ -59,7 +65,7 @@ metadata:
     tailscale.com/tags: tag:k8s-db # the tailnet policy decides who may connect
 ```
 
-The tailnet policy decides who reaches these devices. Nothing is published on the node or to the internet. In this repo the operator exposes `postgres` (`platform/databases/postgres-tailnet.yaml`). Web UIs use an Ingress of class `tailscale` instead, which also gets an HTTPS certificate: `grafana` (`platform/monitoring/values.yaml`) and, in the cube-db repo, `cstimer`; that needs **HTTPS Certificates** enabled once under **DNS** in the Tailscale admin console.
+The tailnet policy decides who reaches these devices. Nothing is published on the node or to the internet. In this repo the operator exposes `postgres` (`platform/databases/postgres-tailnet.yaml`). Web UIs use an Ingress of class `tailscale` instead, which also gets an HTTPS certificate: `grafana` (`platform/monitoring/values.yaml`) and `cstimer` (`apps/cube-db/ingress.yaml`); that needs **HTTPS Certificates** enabled once under **DNS** in the Tailscale admin console.
 
 The `tailscale` namespace has no default-deny NetworkPolicy. The proxies receive WireGuard packets directly from peers, and a policy would force those connections onto DERP relays. The namespaces behind the proxies (`databases`, `monitoring`) allow the `tailscale` namespace explicitly, and only on the exposed port.
 
@@ -103,10 +109,13 @@ kube-prometheus-stack runs Prometheus (7 days or 4 GB of history), Alertmanager,
 | Alert source                          | Examples                                                                      | Goes to                 |
 | ------------------------------------- | ----------------------------------------------------------------------------- | ----------------------- |
 | kube-prometheus-stack defaults        | Pod crash looping, Deployment unavailable, node disk filling, memory pressure | Discord                 |
+| `platform/monitoring/grafana-alerts.yaml` | App and Flux error logs, out-of-memory kills                              | Discord                 |
 | `platform/monitoring/rules.yaml`      | Tunnel down, ExternalSecret not syncing, Postgres down, backup too old        | Discord                 |
 | `Watchdog` (always firing)            | Stops arriving when the cluster or Alertmanager is down                       | healthchecks.io → email |
 | k3s backup timer (`node/k3s-backup`)  | Nightly backup missed or failed                                               | healthchecks.io → email |
 | Cloudflare tunnel health notification | Tunnel unhealthy, including when the whole node is gone                       | Cloudflare → email      |
+
+Each firing alert in Discord has a **Silence** link, which opens Grafana with the silence filled in.
 
 To test the Discord path, run `./ops test-alert`: a message appears in the channel within about 30 seconds.
 
@@ -120,7 +129,7 @@ Every platform namespace except `tailscale` (section 2) denies ingress by defaul
 - **its metrics port**, from the `monitoring` namespace;
 - **whatever the component itself serves**, from the namespaces that use it.
 
-Traffic from the node itself, such as kubelet probes, is always allowed by k3s's policy controller. App namespaces keep their policies in their own repos.
+Traffic from the node itself, such as kubelet probes, is always allowed by k3s's policy controller. Each app's policies are next to its Deployment in `apps/<app>/`.
 
 When you add a component, add its allow rules in the same change. A missing rule shows up as a timeout and never as an error message. Debug with `kubectl get networkpolicy -A` and a test pod:
 
