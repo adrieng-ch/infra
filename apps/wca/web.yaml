@@ -27,9 +27,6 @@ spec:
     metadata:
       labels:
         app: apps-web
-      annotations:
-        prometheus.io/scrape: "true"
-        prometheus.io/port: "3000"
     spec:
       serviceAccountName: apps-web-sa
       automountServiceAccountToken: false

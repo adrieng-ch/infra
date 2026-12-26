@@ -20,6 +20,20 @@ kubelet:
       - action: drop
         sourceLabels: [__name__]
         regex: (apiserver|etcd)_.+
+# The API server's biggest histograms, which no rule or dashboard here uses: over a
+# third of all series. The first two rules are the chart's defaults, kept.
+kubeApiServer:
+  serviceMonitor:
+    metricRelabelings:
+      - action: drop
+        sourceLabels: [__name__, le]
+        regex: (etcd_request|apiserver_request_slo|apiserver_request_sli|apiserver_request)_duration_seconds_bucket;(0\.15|0\.2|0\.3|0\.35|0\.4|0\.45|0\.6|0\.7|0\.8|0\.9|1\.25|1\.5|1\.75|2|3|3\.5|4|4\.5|6|7|8|9|15|20|40|45|50)(\.0)?
+      - action: drop
+        sourceLabels: [__name__, le]
+        regex: apiserver_watch_events_dispatch_duration_seconds_bucket;(0\.0005|0\.005|0\.025|0\.05|0\.25|0\.5|2\.5)
+      - action: drop
+        sourceLabels: [__name__]
+        regex: (etcd_request_duration_seconds|apiserver_request_duration_seconds|apiserver_watch_list_duration_seconds|apiserver_request_body_size_bytes|apiserver_storage_list_duration_seconds|apiserver_watch_events_dispatch_duration_seconds|apiserver_watch_cache_read_wait_seconds|apiserver_watch_cache_initialization_duration_seconds|scheduler_plugin_execution_duration_seconds|apiserver_watch_events_sizes|apiserver_response_sizes)_bucket
 defaultRules:
   rules:
     etcd: false
@@ -98,7 +112,7 @@ alertmanager:
           - url_file: /etc/alertmanager/secrets/alertmanager-notifiers/healthchecks-url
             send_resolved: false
   # Discord messages: a title with the alert's name, then per alert what is wrong,
-  # where, since when, and what to run. The label dump of the default is dropped.
+  # where, since when, what to run, and a link to silence it in Grafana. The label dump of the default is dropped.
   templateFiles:
     discord.tmpl: |-
       {{ define "discord.title" -}}
@@ -120,7 +134,8 @@ alertmanager:
       {{ if $a.Labels.grafana_folder }} · [Grafana]({{ $a.GeneratorURL }}){{ end }}
       {{ if eq $a.Status "firing" }}{{ with $a.Annotations.runbook }}🔧 `{{ . }}`
       {{ end }}{{ with $a.Annotations.runbook_url }}🔧 <{{ . }}>
-      {{ end }}{{ end }}
+      {{ end }}🔕 [Silence](https://grafana.tail877c01.ts.net/alerting/silence/new?alertmanager=Alertmanager&matcher={{ printf "alertname=%s" $a.Labels.alertname | urlquery }}{{ with $a.Labels.namespace }}&matcher={{ printf "namespace=%s" . | urlquery }}{{ end }})
+      {{ end }}
       {{ end -}}
       {{- end }}
 
