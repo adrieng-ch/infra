@@ -26,7 +26,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: cstimer
-          image: ghcr.io/adrieng-ch/cstimer:8-54c44cb # {"$imagepolicy": "flux-system:cstimer"}
+          image: ghcr.io/adrieng-ch/cstimer:9-f3d2d51 # {"$imagepolicy": "flux-system:cstimer"}
           imagePullPolicy: IfNotPresent # tags are never reused
           ports:
             - name: http
