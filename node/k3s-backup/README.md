@@ -24,18 +24,17 @@ On the server:
 
 ```bash
 sudo apt install -y age rclone sqlite3
-scp node/k3s-backup/* kube-01:/tmp/       # from the repo, on your laptop
-
-sudo install -m 755 /tmp/k3s-backup.sh /usr/local/sbin/k3s-backup
-sudo install -m 644 /tmp/k3s-backup.service /tmp/k3s-backup.timer /etc/systemd/system/
 sudo install -d -m 700 /etc/k3s-backup
-sudo install -m 600 /tmp/env.example /etc/k3s-backup/env
-sudoedit /etc/k3s-backup/env              # fill in the values
+sudoedit /etc/k3s-backup/env              # paste env.example and fill in the values
+sudo chmod 600 /etc/k3s-backup/env
+```
 
-sudo systemctl daemon-reload
-sudo systemctl enable --now k3s-backup.timer
-sudo systemctl start k3s-backup.service   # first run now
-journalctl -u k3s-backup -n 20            # no errors; the healthchecks.io check turns green
+On your laptop, from the repo. Run it again after every change to the files here;
+`./ops status` says when the node's copy differs:
+
+```bash
+./ops install-node-backup                 # installs the script and timer, runs a first backup
+ssh kube-01 journalctl -u k3s-backup -n 20    # no errors; the healthchecks.io check turns green
 ```
 
 Then check the backup exists and decrypts. This is the important part:

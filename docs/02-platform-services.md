@@ -82,7 +82,7 @@ Restoring, and testing a restore, is in [03-backup-restore.md](03-backup-restore
 
 ## 4. Adding an app
 
-**4.1 Its database.** Make three additions in `platform/databases`, all named after the app (`wca` is the existing example):
+**4.1 Its database.** `./ops new-app <app> --postgres` writes items 2 and 3 below for a new app. For an existing one, make them by hand in `platform/databases`, all named after the app (`wca` is the existing example):
 
 1. A Vaultwarden Login item `postgres-<app>` (username = app name, generated alphanumeric password).
 2. In `postgres-credentials.yaml`, a copy of the `db-wca-credentials` ExternalSecret.
@@ -108,14 +108,7 @@ kube-prometheus-stack runs Prometheus (7 days or 4 GB of history), Alertmanager,
 | k3s backup timer (`node/k3s-backup`)  | Nightly backup missed or failed                                               | healthchecks.io → email |
 | Cloudflare tunnel health notification | Tunnel unhealthy, including when the whole node is gone                       | Cloudflare → email      |
 
-To test the Discord path, port-forward Alertmanager and send a test alert:
-
-```bash
-kubectl -n monitoring port-forward svc/kube-prometheus-stack-alertmanager 9093 &
-curl -XPOST localhost:9093/api/v2/alerts -H 'Content-Type: application/json' \
-  -d '[{"labels":{"alertname":"TestAlert","severity":"warning"}}]'
-# a message appears in the Discord channel within about 30 seconds
-```
+To test the Discord path, run `./ops test-alert`: a message appears in the channel within about 30 seconds.
 
 To add an alert, put a rule in `platform/monitoring/rules.yaml`, or in a `PrometheusRule` next to the component it watches, and give it a `severity` label of `warning` or `critical`.
 
@@ -139,7 +132,7 @@ kubectl -n <namespace> run nettest --rm -it --image=busybox --restart=Never -- w
 
 **Charts, images, k3s.** Renovate opens pull requests on Saturday mornings for chart versions in the `helmrelease.yaml` files, image tags and digests, Flux itself, the Bitwarden CLI, the Postgres minor version, and the k3s version. Install the [Renovate GitHub app](https://github.com/apps/renovate) on the repo once. Merging is deploying: Flux applies the change within a few minutes. Watch it with `flux get helmreleases -A` or `flux get kustomizations`.
 
-A k3s bump upgrades the node as soon as it's merged. The nightly k3s backup covers it; for a minor version, take one by hand first (`sudo systemctl start k3s-backup` on the node).
+A k3s bump upgrades the node as soon as it's merged. The nightly k3s backup covers it; for a minor version, take one by hand first (`./ops backup-now`).
 
 **k3s.** The system-upgrade-controller compares the node's version with `version:` in `plan.yaml`. If they differ, it cordons the node and runs the k3s upgrade image, which swaps the binary and restarts k3s. Pods keep running, and the API is unavailable for about a minute. CI refuses a Plan version that is older than main's (that would be a downgrade) or that skips a Kubernetes minor version. Watch the upgrade with:
 

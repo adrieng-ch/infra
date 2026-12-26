@@ -40,6 +40,9 @@ jobs:
             echo "::endgroup::"
           done
 
+      - name: Every app is registered everywhere
+        run: ./ops check
+
       - name: No unfilled placeholders except the documented ones
         run: |
           if grep -rnE '<[A-Z_]+_VERSION>' platform apps; then
@@ -110,7 +113,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: shellcheck
-        run: shellcheck bootstrap.sh node/k3s-backup/k3s-backup.sh
+        run: shellcheck bootstrap.sh ops node/k3s-backup/k3s-backup.sh
 
   renovate-config:
     runs-on: ubuntu-latest
