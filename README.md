@@ -44,6 +44,8 @@ platform/<component>/       one folder per shared component (manifests, HelmRele
 apps/<app>/                 each app's manifests, deployed by Flux
 clusters/kube-01/           Flux: its controllers, chart sources, and what it syncs in which order
 node/k3s-backup/            systemd timer on the node: encrypted k3s datastore backup to R2
+ops                         everyday jobs: status, rollback, backups, new apps (./ops help)
+templates/app/              what ./ops new-app starts from
 bootstrap.sh                installs Flux on a new cluster, which then applies the rest
 kustomization.yaml          every manifest, for CI and re-applies
 renovate.json               keeps charts, images, the Bitwarden CLI, Postgres and k3s up to date
@@ -55,6 +57,10 @@ Push to `main`. Flux applies it within a few minutes, chart upgrades included, a
 
 On an empty cluster, first create the secrets that can't come from Vaultwarden: `cloudflared/tunnel-token` and `external-secrets/bitwarden-cli` (see [01-kubernetes.md](docs/01-kubernetes.md), 4.3 and 7.1), and Flux's deploy key ([04-flux.md](docs/04-flux.md), section 2). Also create the Vaultwarden items and outside accounts listed in [02-platform-services.md](docs/02-platform-services.md), section 1. Then run `./bootstrap.sh`. Every other secret is synced from Vaultwarden by External Secrets.
 
+## Everyday jobs
+
+`./ops status` shows what is broken, paused or alerting, and how old the backups are. `./ops help` lists the rest: rolling an app back, backing up now, testing a restore, adding an app.
+
 ## Conventions
 
 - **Secrets** never go in git. Each one is an `ExternalSecret` that names its Vaultwarden item in a comment.
@@ -63,4 +69,4 @@ On an empty cluster, first create the secrets that can't come from Vaultwarden: 
 - **Public hostnames:** cloudflared runs only in the cluster (never as a service on the node), and the tunnel routes every hostname to Traefik, which picks the app by Ingress `host:`. The zone's `*.adrieng.ch` record points at this tunnel, so a new app only needs its Ingress. A specific DNS record overrides the wildcard: names served elsewhere (other tunnels, `docs` on GitHub Pages) have their own ([01](docs/01-kubernetes.md), 4.2).
 - **Pod Security:** every namespace enforces `restricted` (non-root, no privileges, `seccompProfile: RuntimeDefault`, capabilities dropped), except `tailscale`, `system-upgrade` and `node-exporter`, which need host access. A new app's pods must meet it, or the namespace refuses them: `kubectl get events -n <ns> --field-selector reason=FailedCreate` says why.
 - **Tailnet-only access** goes through the Tailscale operator with a `tag:k8s-*` tag, never a NodePort or a public hostname.
-- **CI** (`.github/workflows/validate.yaml`) builds every kustomization, validates it with kubeconform, refuses k3s downgrades or skipped minors in `plan.yaml`, and runs shellcheck on the scripts. It never deploys: Flux does.
+- **CI** (`.github/workflows/validate.yaml`) builds every kustomization, validates it with kubeconform, checks that every app is registered everywhere (`./ops check`), refuses k3s downgrades or skipped minors in `plan.yaml`, and runs shellcheck on the scripts. It never deploys: Flux does.

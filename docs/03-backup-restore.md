@@ -137,17 +137,13 @@ The node needs enough free disk for a second copy of the database while this run
 
 ## 4. Test the Postgres restore
 
-A backup you have never restored is a hope, not a backup. Run section 3.2 once now, and again after any change to the backup setup, without a `recoveryTarget`:
+A backup you have never restored is a hope, not a backup. Run this now and then, and after any change to the backup setup:
 
 ```bash
-kubectl apply -f db-restore.yaml
-kubectl -n databases wait --for=condition=Ready cluster/db-restore --timeout=15m
-kubectl -n databases exec db-restore-1 -c postgres -- psql -d wca -c '\dt'      # your tables
-kubectl -n databases exec db-restore-1 -c postgres -- psql -d wca -c 'select count(*) from <a busy table>'
-kubectl delete -f db-restore.yaml
+./ops restore-test
 ```
 
-The row counts should match the live database as of a few minutes ago. Writes from the last few minutes may be missing: WAL reaches R2 when a segment fills or after `archive_timeout` (5 minutes), so that is how far behind a restore can be.
+It restores the newest backup into a throwaway `db-restore` cluster, as in section 3.2, compares the row count of every table with the live database, and deletes the copy. The node needs enough free disk and memory for it. The row counts should match the live database as of a few minutes ago. Writes from the last few minutes may be missing: WAL reaches R2 when a segment fills or after `archive_timeout` (5 minutes), so that is how far behind a restore can be.
 
 Last tested: 2026-12-24, full restore from R2 in about a minute; every row up to the last archived segment was there.
 

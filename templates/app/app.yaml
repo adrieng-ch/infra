@@ -1,0 +1,124 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: __APP__
+  namespace: __APP__
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: __APP__
+  template:
+    metadata:
+      labels:
+        app: __APP__
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: ghcr-secret
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: __APP__
+          # Placeholder: Flux writes the first real tag once CI has pushed one.
+          image: ghcr.io/adrieng-ch/__APP__:0-0000000 # {"$imagepolicy": "flux-system:__APP__"}
+          imagePullPolicy: IfNotPresent # tags are never reused
+          #postgres#envFrom:
+          #postgres#  - secretRef:
+          #postgres#      name: __APP__-secret
+          ports:
+            - name: http
+              containerPort: __PORT__
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          livenessProbe:
+            httpGet:
+              path: __HEALTH__
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: __HEALTH__
+              port: http
+            periodSeconds: 10
+          resources:
+            requests:
+              memory: "64Mi"
+              cpu: "10m"
+            limits:
+              memory: "256Mi"
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: __APP__
+  namespace: __APP__
+spec:
+  selector:
+    app: __APP__
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: __APP__
+  namespace: __APP__
+spec:
+  podSelector:
+    matchLabels:
+      app: __APP__
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # k3s's bundled Traefik (all public traffic arrives through it, via cloudflared)
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - protocol: TCP
+          port: __PORT__
+  # Nothing else is reachable: add what the app needs (HTTPS out, ...).
+  egress:
+    #postgres#- to:
+    #postgres#    - namespaceSelector:
+    #postgres#        matchLabels:
+    #postgres#          kubernetes.io/metadata.name: databases
+    #postgres#      podSelector:
+    #postgres#        matchLabels:
+    #postgres#          app: db-postgres
+    #postgres#  ports:
+    #postgres#    - protocol: TCP
+    #postgres#      port: 5432
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53

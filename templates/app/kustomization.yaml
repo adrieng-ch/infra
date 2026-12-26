@@ -1,0 +1,10 @@
+# __APP__, at __APP__.adrieng.ch.
+# Applied by Flux: clusters/kube-01/apps.yaml
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - namespace.yaml
+  - app.yaml
+  - ingress.yaml
+  - images.yaml

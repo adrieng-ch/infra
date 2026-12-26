@@ -1,0 +1,58 @@
+# Which image tag Flux deploys: the highest `<run number>-<commit>` tag CI pushed
+# (same scheme as apps/cube-db/images.yaml).
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: __APP__
+  namespace: flux-system
+spec:
+  image: ghcr.io/adrieng-ch/__APP__
+  interval: 30m # webhooks trigger scans; this only catches a missed one
+  secretRef:
+    name: ghcr-secret
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: __APP__
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: __APP__
+  filterTags:
+    pattern: '^(?P<run>[0-9]+)-[0-9a-f]{7}$'
+    extract: $run
+  policy:
+    numerical:
+      order: asc
+---
+# Commits this app's new tags to main. One per app, so `ops rollback __APP__` can
+# pause it without stopping the others.
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageUpdateAutomation
+metadata:
+  name: __APP__
+  namespace: flux-system
+spec:
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  interval: 5m
+  git:
+    checkout:
+      ref:
+        branch: main
+    commit:
+      author:
+        name: fluxcdbot
+        email: fluxcdbot@users.noreply.github.com
+      messageTemplate: |
+        Deploy {{ range $i, $c := .Changed.Changes }}{{ if $i }}, {{ end }}{{ base $c.NewValue }}{{ end }}
+
+        {{ range .Changed.Changes }}{{ .OldValue }} -> {{ .NewValue }}
+        {{ end }}
+    push:
+      branch: main
+  update:
+    path: ./apps/__APP__
+    strategy: Setters
