@@ -32,7 +32,10 @@ Base backups and WAL for `db-postgres` sit in R2 under `s3://kube-01-postgres/db
 
 Do this when the data on the node is lost. Recovering into a fresh volume is the only way to restore a CNPG cluster, so the old cluster object has to go first.
 
+Pause Flux before anything else. Otherwise it re-applies `main` within 10 minutes: it would recreate the deleted cluster empty, or undo your recovery settings.
+
 ```bash
+flux suspend kustomization databases
 kubectl -n databases delete cluster db-postgres      # deletes the instance and its volume
 ```
 
@@ -67,7 +70,7 @@ kubectl -n databases get cluster db-postgres -w      # "Cluster in healthy state
 kubectl -n databases logs -l cnpg.io/cluster=db-postgres --tail=50 | grep -i recover
 ```
 
-Take a base backup in the new folder right away, rather than waiting for 03:00. Until one exists, the new folder has WAL but nothing to replay it onto:
+Take a base backup in the new folder right away, rather than waiting for the nightly one. Until one exists, the new folder has WAL but nothing to replay it onto:
 
 ```bash
 kubectl apply -f - <<'EOF'
@@ -82,7 +85,13 @@ EOF
 kubectl -n databases get backup db-postgres-after-restore -w     # PHASE completed
 ```
 
-Commit the change. Leave `bootstrap` in place: it only acts when a cluster is created. Next time, use `serverName: db-postgres-r1` as the source and `db-postgres-r2` for archiving.
+Commit the change and push it to `main`, then let Flux take over again. Resume only after the push, or Flux applies the old manifest:
+
+```bash
+flux resume kustomization databases
+```
+
+Leave `bootstrap` in place: it only acts when a cluster is created. Next time, use `serverName: db-postgres-r1` as the source and `db-postgres-r2` for archiving.
 
 App passwords keep working: the roles and databases come back with the data, and CNPG re-applies each role's password from its Secret.
 
@@ -176,13 +185,21 @@ Objects created after the backup are gone. Flux re-applies everything in git on 
 
 ### 5.1 Restore the signage volume
 
-Decrypt an archive as above, then copy `signage-data/` over the volume while the app is stopped:
+Decrypt an archive as above, then copy `signage-data/` over the volume while the app is stopped. Flux is paused meanwhile, or it would start the app again halfway through.
 
 ```bash
+# on your laptop
+flux suspend kustomization lauzhack
 kubectl -n lauzhack scale deploy/signage --replicas=0
+kubectl -n lauzhack wait --for=delete pod -l app=signage --timeout=2m
+
+# on the server
 V=$(sudo sh -c 'ls -d /var/lib/rancher/k3s/storage/*_lauzhack_signage-data')
 sudo find "$V" -mindepth 1 -delete && sudo cp -a /tmp/k3s-restore/signage-data/. "$V/"
+
+# on your laptop
 kubectl -n lauzhack scale deploy/signage --replicas=1
+flux resume kustomization lauzhack
 ```
 
 On a new node, wait until Flux has created the (empty) volume and the pod is running first.
@@ -191,7 +208,7 @@ On a new node, wait until Flux has created the (empty) volume and the pod is run
 
 1. **New server:** follow [00-server-from-scratch.md](00-server-from-scratch.md) and [01-kubernetes.md](01-kubernetes.md) sections 1 and 2. Use the same hostname, so the tailnet name and the `tls-san` entries stay valid.
 2. **The two manual secrets**, from the break-glass kit: `cloudflared/tunnel-token` (01, 4.3) and `external-secrets/bitwarden-cli` (01, 7.1).
-3. **Postgres:** add the `bootstrap.recovery` block from 3.1 to `postgres-cluster.yaml` **before** bootstrapping, so the new cluster is created from the backups instead of empty.
+3. **Postgres:** add the `bootstrap.recovery` block from 3.1 to `postgres-cluster.yaml` and push it to `main` **before** bootstrapping (Flux applies what is on GitHub, not your local copy), so the new cluster is created from the backups instead of empty.
 4. **`./bootstrap.sh`**. It needs the new cluster's deploy key first ([04-flux.md](04-flux.md), section 2). Flux then brings up the platform in order and deploys every app from `apps/`; follow it with `flux get kustomizations --watch`.
 5. **Node backups:** reinstall the k3s backup timer (`node/k3s-backup/README.md`).
 6. **Signage:** restore its volume from the newest k3s archive (5.1).

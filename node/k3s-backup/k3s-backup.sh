@@ -17,7 +17,14 @@ WORK_DIR=/var/lib/k3s-backup
 NAME="$(hostname)-$(date -u +%Y%m%dT%H%M%SZ).tar.gz.age"
 
 ping_hc() { curl -fsS -m 10 --retry 3 -o /dev/null "${HEALTHCHECKS_URL}$1" || true; }
-trap 'ping_hc /fail' ERR
+
+# On every exit, not only on ERR, which an explicit `exit 1` doesn't trigger.
+finish() {
+  local rc=$?
+  rm -rf "$WORK_DIR/stage" "${WORK_DIR:?}/$NAME"
+  if ((rc == 0)); then ping_hc ""; else ping_hc /fail; fi
+}
+trap finish EXIT
 ping_hc /start
 
 rm -rf "$WORK_DIR/stage"
@@ -52,9 +59,11 @@ export RCLONE_CONFIG_R2_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY"
 export RCLONE_CONFIG_R2_ENDPOINT="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
 export RCLONE_CONFIG_R2_NO_CHECK_BUCKET=true
 
+# rclone before 1.61 (Debian 13 has 1.60) looks up what it just uploaded by version
+# ID, which R2 answers with 501. Skip that lookup and compare checksums ourselves.
+export RCLONE_CONFIG_R2_NO_HEAD=true
+
 rclone copyto "$WORK_DIR/$NAME" "r2:$R2_BUCKET/$NAME"
-rm -f "$WORK_DIR/$NAME"
+rclone check --one-way --include "/$NAME" "$WORK_DIR" "r2:$R2_BUCKET"
 # Keep 30 days.
 rclone delete --min-age 30d "r2:$R2_BUCKET/"
-
-ping_hc ""
