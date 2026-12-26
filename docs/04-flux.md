@@ -17,14 +17,14 @@ App repos need no cluster login. Because Flux commits here too, run `git pull` b
 | Path                                      | What it is                                                                             |
 | ----------------------------------------- | -------------------------------------------------------------------------------------- |
 | `clusters/kube-01/flux-system/`           | Flux's controllers, generated; Renovate updates them                                   |
-| `clusters/kube-01/sync.yaml`              | this repo as the source, and the tag-committing job                                    |
+| `clusters/kube-01/sync.yaml`              | this repo as the source                                                                |
 | `clusters/kube-01/platform.yaml`          | one entry per platform component, in dependency order                                  |
 | `clusters/kube-01/helm-repositories.yaml` | where the platform's Helm charts come from                                             |
 | `clusters/kube-01/apps.yaml`              | one entry per app that Flux deploys                                                    |
 | `clusters/kube-01/notifications.yaml`     | Flux errors to Discord, and commit statuses on GitHub                                  |
 | `clusters/kube-01/webhooks.yaml`          | where GitHub notifies Flux of pushes and new images                                    |
 | `platform/<component>/`                   | its manifests; a `helmrelease.yaml` pins its chart version, `values.yaml` its settings |
-| `apps/<app>/`                             | the app's manifests                                                                    |
+| `apps/<app>/`                             | the app's manifests, and the job that commits its new image tags (`images.yaml`)       |
 
 ## 2. Install, or reinstall on a new cluster
 
@@ -47,20 +47,24 @@ flux get all                                   # state of everything, with error
 flux reconcile kustomization cube-db --with-source   # apply main now
 flux logs --level=error
 kubectl kustomize apps/cube-db | kubectl diff -f -   # what a change would do
+./ops status                                   # the same and more: pods, alerts, backup ages
 ```
 
 - **Change a setting:** edit the manifest and push. Flux reverts changes made by hand with `kubectl`.
-- **Roll back:** run `flux suspend image update apps` first, or Flux writes the newest tag again. This pauses new versions of every app. Then `git revert` the "Deploy new images" commit and push. Once a fixed image is built, run `flux resume image update apps`.
+- **Roll back:** `./ops rollback <app>` puts back the images from before its last deploy, after showing you what changes, and pauses new versions of that app only (or Flux would write the newest tag again). `./ops deploys <app>` lists earlier deploys; pass one's commit to go back to it. Once a fixed image is built, run `./ops resume <app>`.
 - **Pause Flux for one app** while you debug by hand: `flux suspend kustomization cube-db`, then `flux resume`.
 
 A failed deploy shows in `flux get all`, and Flux posts every error (an apply or rollout that fails, GHCR or GitHub unreachable, a tag it can't commit) to the Alertmanager Discord channel (`clusters/kube-01/notifications.yaml`).
 
 ## 4. Adding an app
 
-1. Set up its database ([02-platform-services.md](02-platform-services.md), 4.1).
-2. Put its manifests in `apps/<app>/`, with an `images.yaml` like cube-db's and an `$imagepolicy` marker on each image line. Label its namespace `ghcr-pull: "true"`.
-3. Make its CI push `<run number>-<commit>` tags, as cube-db's does.
-4. Add it to `clusters/kube-01/apps.yaml`.
+1. Run `./ops new-app <app>`, with `--postgres` if it needs a database. It creates `apps/<app>/` from `templates/app/` and registers the app in `clusters/kube-01/apps.yaml`, the `AppErrorLogs` alert and, with `--postgres`, `platform/databases`.
+2. Review the result: resources, egress rules, and the hostname, which is public.
+3. With `--postgres`, create the Vaultwarden item `postgres-<app>` ([02-platform-services.md](02-platform-services.md), 4.1).
+4. Make its CI push `<run number>-<commit>` tags, as cube-db's does.
+5. Push, then add the webhook to its repo (section 5).
+
+CI runs `./ops check`, which fails if an app in `apps/` is missing from one of those places.
 
 ## 5. GitHub webhooks
 

@@ -25,33 +25,3 @@ spec:
   path: ./clusters/kube-01
   interval: 10m
   prune: true
----
-# Commits new image tags (apps/*/images.yaml) to main.
-apiVersion: image.toolkit.fluxcd.io/v1
-kind: ImageUpdateAutomation
-metadata:
-  name: apps
-  namespace: flux-system
-spec:
-  sourceRef:
-    kind: GitRepository
-    name: flux-system
-  interval: 5m
-  git:
-    checkout:
-      ref:
-        branch: main
-    commit:
-      author:
-        name: fluxcdbot
-        email: fluxcdbot@users.noreply.github.com
-      messageTemplate: |
-        Deploy new images
-
-        {{ range .Changed.Changes }}{{ .OldValue }} -> {{ .NewValue }}
-        {{ end }}
-    push:
-      branch: main
-  update:
-    path: ./apps
-    strategy: Setters

@@ -11,8 +11,6 @@ permissions:
 env:
   KUSTOMIZE_VERSION: v5.8.3
   KUBECONFORM_VERSION: v0.8.0
-  # Kubernetes version the manifests are checked against (k3s minor, plan.yaml).
-  KUBERNETES_VERSION: 1.37.0
 
 jobs:
   manifests:
@@ -30,6 +28,9 @@ jobs:
       - name: Build and validate every kustomization
         run: |
           set -euo pipefail
+          # Check against the Kubernetes minor that plan.yaml puts on the node.
+          KUBERNETES_VERSION=$(sed -nE 's/^  version: v([0-9]+\.[0-9]+)\..*/\1.0/p' platform/system-upgrade/plan.yaml)
+          [[ -n $KUBERNETES_VERSION ]] || { echo "no k3s version in plan.yaml" >&2; exit 1; }
           for dir in . platform/* apps/* clusters/*; do
             echo "::group::$dir"
             kustomize build "$dir" | kubeconform -strict -summary \
@@ -39,6 +40,9 @@ jobs:
               -ignore-missing-schemas
             echo "::endgroup::"
           done
+
+      - name: Every app is registered everywhere
+        run: ./ops check
 
       - name: No unfilled placeholders except the documented ones
         run: |
@@ -110,7 +114,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: shellcheck
-        run: shellcheck bootstrap.sh node/k3s-backup/k3s-backup.sh
+        run: shellcheck bootstrap.sh ops node/k3s-backup/k3s-backup.sh
 
   renovate-config:
     runs-on: ubuntu-latest

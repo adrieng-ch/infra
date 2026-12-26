@@ -39,9 +39,6 @@ spec:
     metadata:
       labels:
         app: apps-backend
-      annotations:
-        prometheus.io/scrape: "true"
-        prometheus.io/port: "8080"
     spec:
       serviceAccountName: apps-backend-sa
       automountServiceAccountToken: false

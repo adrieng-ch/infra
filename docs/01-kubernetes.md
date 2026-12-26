@@ -160,24 +160,7 @@ k3s already ships an ingress controller (Traefik), a default StorageClass (`loca
 
 **Helm** on the workstation: install it from your package manager (`pacman -S helm`, `brew install helm`) or with the [official script](https://helm.sh/docs/intro/install/).
 
-**Traefik as ClusterIP.** With ServiceLB disabled, a `LoadBalancer` Service would sit in `<pending>` forever. Save the file below as `traefik-config.yaml` and apply it; k3s re-renders its bundled chart with these values.
-
-```yaml
-apiVersion: helm.cattle.io/v1
-kind: HelmChartConfig
-metadata:
-  name: traefik
-  namespace: kube-system
-spec:
-  valuesContent: |-
-    service:
-      type: ClusterIP
-    ports:
-      web:
-        forwardedHeaders:
-          trustedIPs:
-            - 10.42.0.0/16   # pod CIDR, where cloudflared runs
-```
+**Traefik as ClusterIP.** With ServiceLB disabled, a `LoadBalancer` Service would sit in `<pending>` forever. [`traefik-config.yaml`](https://github.com/adrieng-ch/infra/blob/main/platform/traefik/traefik-config.yaml) makes it a ClusterIP Service and trusts forwarded IPs from the pod network (`10.42.0.0/16`), where cloudflared runs; k3s re-renders its bundled chart with these values.
 
 ```bash
 kubectl apply -f platform/traefik/traefik-config.yaml
@@ -210,47 +193,7 @@ kubectl create namespace cloudflared
 kubectl -n cloudflared create secret generic tunnel-token --from-literal=token='eyJ...'
 ```
 
-Then apply `cloudflared.yaml`. Two replicas keep the tunnel up during restarts.
-
-```yaml
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: cloudflared
-  namespace: cloudflared
-spec:
-  replicas: 2
-  selector:
-    matchLabels: { app: cloudflared }
-  template:
-    metadata:
-      labels: { app: cloudflared }
-    spec:
-      securityContext:
-        runAsNonRoot: true
-        runAsUser: 65532
-      containers:
-        - name: cloudflared
-          image: cloudflare/cloudflared:<CLOUDFLARED_VERSION>
-          args: [tunnel, --no-autoupdate, --metrics, 0.0.0.0:2000, run]
-          ports: [{ name: metrics, containerPort: 2000 }]
-          env:
-            - name: TUNNEL_TOKEN
-              valueFrom:
-                secretKeyRef: { name: tunnel-token, key: token }
-          livenessProbe:
-            httpGet: { path: /ready, port: 2000 }
-            initialDelaySeconds: 10
-            periodSeconds: 10
-            failureThreshold: 3
-          resources:
-            requests: { cpu: 10m, memory: 64Mi }
-            limits: { memory: 256Mi }
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities: { drop: [ALL] }
-```
+Then apply [`cloudflared.yaml`](https://github.com/adrieng-ch/infra/blob/main/platform/cloudflared/cloudflared.yaml). It runs two replicas, which keep the tunnel up during restarts.
 
 ```bash
 kubectl apply -f platform/cloudflared/cloudflared.yaml
@@ -360,150 +303,18 @@ kubectl -n external-secrets create secret generic bitwarden-cli \
 
 The CLI reaches the hosted instance outbound over HTTPS. The NetworkPolicy below only restricts _ingress_ to the pod, so it doesn't block that.
 
-**7.2 Lockfile, ConfigMap, Deployment, Service, NetworkPolicy.** First the CLI's lockfile, in `bitwarden-cli/` next to the manifest:
+**7.2 Lockfile, ConfigMap, Deployment, Service, NetworkPolicy.** They are in [`platform/external-secrets/stores/`](https://github.com/adrieng-ch/infra/tree/main/platform/external-secrets/stores):
+
+- `bitwarden-cli/package.json` and `package-lock.json` pin the CLI and its dependencies.
+- `kustomization.yaml` turns both into a ConfigMap. Its name gets a content hash, so a version bump restarts the pod.
+- `bitwarden-cli.yaml` holds the start-up script, the Deployment, its Service, and the NetworkPolicy that lets only ESO in: `bw serve` has no authentication of its own. Both `image:` lines are pinned to the same digest.
+
+To write the lockfile from scratch, without installing anything:
 
 ```bash
-mkdir bitwarden-cli && cd bitwarden-cli
+cd platform/external-secrets/stores/bitwarden-cli
 echo '{"private": true, "dependencies": {"@bitwarden/cli": "<BW_CLI_VERSION>"}}' > package.json
-npm install --package-lock-only --ignore-scripts   # writes package-lock.json, installs nothing
-cd ..
-```
-
-Then `kustomization.yaml` turns both files into a ConfigMap. Its name gets a content hash, so a version bump restarts the pod:
-
-```yaml
-resources:
-  - bitwarden-cli.yaml
-configMapGenerator:
-  - name: bitwarden-cli-package
-    namespace: external-secrets
-    files: [bitwarden-cli/package.json, bitwarden-cli/package-lock.json]
-```
-
-And `bitwarden-cli.yaml`. Pin both `image:` lines to the same digest.
-
-```yaml
-apiVersion: v1
-kind: ConfigMap
-metadata: { name: bitwarden-cli-entrypoint, namespace: external-secrets }
-data:
-  entrypoint.sh: |
-    #!/bin/sh
-    set -eu
-    export PATH="/opt/bw/node_modules/.bin:$PATH"
-    # /tmp is an emptyDir that survives container restarts, so a previous
-    # session may still be logged in; config server refuses to run then.
-    bw logout >/dev/null 2>&1 || true
-    bw config server "$BW_HOST"
-    bw login --apikey                    # reads BW_CLIENTID / BW_CLIENTSECRET
-    BW_SESSION="$(bw unlock --passwordenv BW_PASSWORD --raw)"
-    export BW_SESSION
-    bw unlock --check
-    # CLI >= 2026.6.0 needs '--hostname all' (older CLIs: 0.0.0.0), or its
-    # Host-header allowlist answers ESO with 403.
-    exec bw serve --hostname all --port 8087
----
-apiVersion: apps/v1
-kind: Deployment
-metadata: { name: bitwarden-cli, namespace: external-secrets }
-spec:
-  replicas: 1
-  strategy: { type: Recreate }
-  selector: { matchLabels: { app: bitwarden-cli } }
-  template:
-    metadata: { labels: { app: bitwarden-cli } }
-    spec:
-      securityContext:
-        runAsNonRoot: true
-        runAsUser: 1000 # the image's built-in "node" user
-        runAsGroup: 1000
-        fsGroup: 1000
-      initContainers:
-        - name: install-bw
-          image: node:22-alpine # pin: node:22-alpine@sha256:...
-          command:
-            - sh
-            - -c
-            - cp /pkg/package.json /pkg/package-lock.json /opt/bw/ && npm ci --prefix /opt/bw --omit=dev --ignore-scripts --no-audit --no-fund
-          env:
-            - { name: NPM_CONFIG_CACHE, value: /tmp/.npm }
-            - { name: NPM_CONFIG_UPDATE_NOTIFIER, value: "false" }
-          volumeMounts:
-            - { name: bw, mountPath: /opt/bw }
-            - { name: tmp, mountPath: /tmp }
-            - { name: package, mountPath: /pkg, readOnly: true }
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities: { drop: [ALL] }
-      containers:
-        - name: bitwarden-cli
-          image: node:22-alpine # same pinned digest as above
-          command: [/bin/sh, /scripts/entrypoint.sh]
-          envFrom: [{ secretRef: { name: bitwarden-cli } }]
-          env:
-            - { name: HOME, value: /tmp }
-            - { name: BITWARDENCLI_APPDATA_DIR, value: /tmp/bw }
-          ports: [{ name: http, containerPort: 8087 }]
-          startupProbe:
-            tcpSocket: { port: 8087 }
-            periodSeconds: 5
-            failureThreshold: 30
-          readinessProbe:
-            tcpSocket: { port: 8087 }
-          livenessProbe: # also re-syncs the vault every 10 minutes
-            exec:
-              command:
-                [
-                  wget,
-                  -q,
-                  -O,
-                  /dev/null,
-                  --post-data=,
-                  http://127.0.0.1:8087/sync,
-                ]
-            periodSeconds: 600
-            timeoutSeconds: 20
-          resources:
-            requests: { cpu: 10m, memory: 128Mi }
-            limits: { memory: 512Mi }
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities: { drop: [ALL] }
-          volumeMounts:
-            - { name: bw, mountPath: /opt/bw, readOnly: true }
-            - { name: tmp, mountPath: /tmp }
-            - { name: scripts, mountPath: /scripts, readOnly: true }
-      volumes:
-        - name: bw
-          emptyDir: {}
-        - name: tmp
-          emptyDir: {}
-        - name: scripts
-          configMap: { name: bitwarden-cli-entrypoint }
-        - name: package
-          configMap: { name: bitwarden-cli-package } # kustomize adds the hash
----
-apiVersion: v1
-kind: Service
-metadata: { name: bitwarden-cli, namespace: external-secrets }
-spec:
-  selector: { app: bitwarden-cli }
-  ports: [{ name: http, port: 8087, targetPort: http }]
----
-# bw serve has NO authentication: only ESO may talk to it
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata: { name: bitwarden-cli, namespace: external-secrets }
-spec:
-  podSelector: { matchLabels: { app: bitwarden-cli } }
-  policyTypes: [Ingress]
-  ingress:
-    - from:
-        - podSelector:
-            matchLabels: { app.kubernetes.io/name: external-secrets }
-      ports: [{ port: 8087, protocol: TCP }]
+npm install --package-lock-only --ignore-scripts
 ```
 
 ```bash
@@ -514,31 +325,7 @@ kubectl -n external-secrets logs deploy/bitwarden-cli                  # "Listen
 
 Each pod start downloads the CLI from npm, which takes 20 to 60 seconds; the startup probe allows 150. To upgrade the CLI, change the version in `package.json` and rerun the `npm install --package-lock-only` line (in this repo, Renovate does both), then re-apply.
 
-**7.3 ClusterSecretStores.** Each store reads one part of a vault item: login fields or custom fields. (A third store for secure notes would use `jsonPath: "$.data.notes"`; nothing here needs one.) In every `ExternalSecret`, `remoteRef.key` is the item ID and `remoteRef.property` is the field name.
-
-```yaml
-apiVersion: external-secrets.io/v1
-kind: ClusterSecretStore
-metadata: { name: bitwarden-login }
-spec:
-  provider:
-    webhook:
-      url: "http://bitwarden-cli.external-secrets.svc.cluster.local:8087/object/item/{{ .remoteRef.key }}"
-      headers: { Content-Type: application/json }
-      result:
-        jsonPath: "$.data.login.{{ .remoteRef.property }}" # username | password | totp
----
-apiVersion: external-secrets.io/v1
-kind: ClusterSecretStore
-metadata: { name: bitwarden-fields }
-spec:
-  provider:
-    webhook:
-      url: "http://bitwarden-cli.external-secrets.svc.cluster.local:8087/object/item/{{ .remoteRef.key }}"
-      headers: { Content-Type: application/json }
-      result:
-        jsonPath: '$.data.fields[?@.name=="{{ .remoteRef.property }}"].value'
-```
+**7.3 ClusterSecretStores.** [`cluster-secret-stores.yaml`](https://github.com/adrieng-ch/infra/blob/main/platform/external-secrets/stores/cluster-secret-stores.yaml) has two, each reading one part of a vault item: `bitwarden-login` for login fields (`username`, `password`, `totp`), `bitwarden-fields` for custom fields. In every `ExternalSecret`, `remoteRef.key` is the item's name or ID and `remoteRef.property` is the field name. A name must match exactly one item.
 
 ```bash
 kubectl apply -f platform/external-secrets/stores/cluster-secret-stores.yaml

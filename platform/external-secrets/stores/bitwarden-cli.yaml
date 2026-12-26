@@ -6,6 +6,8 @@ data:
     #!/bin/sh
     set -eu
     export PATH="/opt/bw/node_modules/.bin:$PATH"
+    # /tmp is an emptyDir that survives container restarts, so a previous
+    # session may still be logged in; config server refuses to run then.
     bw logout >/dev/null 2>&1 || true
     bw config server "$BW_HOST"
     bw login --apikey                    # reads BW_CLIENTID / BW_CLIENTSECRET

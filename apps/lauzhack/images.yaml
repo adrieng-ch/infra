@@ -25,3 +25,34 @@ spec:
   policy:
     numerical:
       order: asc
+---
+# Commits this app's new tags to main. One per app, so `ops rollback lauzhack` can
+# pause it without stopping the others.
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageUpdateAutomation
+metadata:
+  name: lauzhack
+  namespace: flux-system
+spec:
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  interval: 5m
+  git:
+    checkout:
+      ref:
+        branch: main
+    commit:
+      author:
+        name: fluxcdbot
+        email: fluxcdbot@users.noreply.github.com
+      messageTemplate: |
+        Deploy {{ range $i, $c := .Changed.Changes }}{{ if $i }}, {{ end }}{{ base $c.NewValue }}{{ end }}
+
+        {{ range .Changed.Changes }}{{ .OldValue }} -> {{ .NewValue }}
+        {{ end }}
+    push:
+      branch: main
+  update:
+    path: ./apps/lauzhack
+    strategy: Setters
