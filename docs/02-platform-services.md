@@ -69,7 +69,7 @@ The `tailscale` namespace has no default-deny NetworkPolicy. The proxies receive
 
 Who can connect is decided in `platform/databases/networkpolicy.yaml`: namespaces labelled `postgres-access: "true"`, the operator, the Tailscale proxy, and Prometheus (metrics port only).
 
-**Backups.** The Barman Cloud plugin archives each WAL segment to R2 as soon as Postgres closes it (at least every 5 minutes while there are writes) and takes a full base backup every night at 03:00. Together they let you restore to any second in the last 30 days. Check that it works:
+**Backups.** The Barman Cloud plugin archives each WAL segment to R2 as soon as Postgres closes it (at least every 5 minutes while there are writes) and takes a full base backup every night at 01:00 UTC (02:00 in winter, 03:00 in summer on the node). Together they let you restore to any second in the last 30 days. Check that it works:
 
 ```bash
 kubectl -n databases get backups                          # one per night, PHASE completed
@@ -148,4 +148,4 @@ kubectl -n system-upgrade get plans,jobs
 kubectl get nodes        # VERSION changes, then the node is uncordoned
 ```
 
-**The OS** still updates itself through unattended-upgrades and reboots at 04:00 when needed ([00-server-from-scratch.md](00-server-from-scratch.md), 2.1). The nightly backups run before that: Postgres at 03:00, k3s at 03:30.
+**The OS** updates itself through unattended-upgrades. It only reboots by itself, at 04:00, if you added the `52unattended-upgrades-local` file from [00-server-from-scratch.md](00-server-from-scratch.md), 2.1; without it, a new kernel waits until you reboot (`ls /var/run/reboot-required` on the node). The nightly backups run before 04:00: Postgres at 01:00 UTC (02:00 or 03:00 on the node), k3s at 03:30.
