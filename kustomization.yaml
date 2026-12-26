@@ -11,6 +11,7 @@ resources:
   - platform/external-secrets/stores
   - platform/cloudflared
   - platform/tailscale-operator
+  - platform/tailscale-operator/proxies
   - platform/cnpg
   - platform/databases
   - platform/monitoring

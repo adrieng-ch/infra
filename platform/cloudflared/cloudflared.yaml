@@ -24,6 +24,9 @@ spec:
             - name: TUNNEL_TOKEN
               valueFrom:
                 secretKeyRef: { name: tunnel-token, key: token }
+          readinessProbe: # a rollout waits for the new pod's tunnel connection
+            httpGet: { path: /ready, port: 2000 }
+            periodSeconds: 5
           livenessProbe:
             httpGet: { path: /ready, port: 2000 }
             initialDelaySeconds: 10

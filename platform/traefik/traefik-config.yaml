@@ -7,6 +7,9 @@ spec:
   valuesContent: |-
     service:
       type: ClusterIP
+    resources:
+      requests: { cpu: 50m, memory: 96Mi }
+      limits: { memory: 512Mi }
     ports:
       web:
         forwardedHeaders:

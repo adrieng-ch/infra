@@ -55,7 +55,7 @@ prometheus:
     ruleSelectorNilUsesHelmValues: false
     probeSelectorNilUsesHelmValues: false
     resources:
-      requests: { cpu: 100m, memory: 400Mi }
+      requests: { cpu: 100m, memory: 768Mi }
       limits: { memory: 1Gi }
     storageSpec:
       volumeClaimTemplate:
@@ -177,7 +177,7 @@ grafana:
       requests: { cpu: 5m, memory: 96Mi }
       limits: { memory: 160Mi }
   resources:
-    requests: { cpu: 10m, memory: 384Mi }
+    requests: { cpu: 10m, memory: 448Mi }
     limits: { memory: 768Mi } # used ~480Mi, over the 512Mi limit's GOMEMLIMIT
 
 prometheusOperator:
@@ -187,7 +187,7 @@ prometheusOperator:
 
 kube-state-metrics:
   resources:
-    requests: { cpu: 10m, memory: 32Mi }
+    requests: { cpu: 10m, memory: 96Mi }
     limits: { memory: 128Mi }
 
 prometheus-node-exporter:

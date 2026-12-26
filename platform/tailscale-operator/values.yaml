@@ -12,3 +12,4 @@ operatorConfig:
 # Service in this repo sets its own (tag:k8s-db, tag:k8s-monitoring).
 proxyConfig:
   defaultTags: tag:k8s
+  defaultProxyClass: default # proxies/proxyclass.yaml

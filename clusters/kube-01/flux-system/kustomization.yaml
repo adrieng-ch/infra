@@ -31,5 +31,19 @@ patches:
             containers:
               - name: manager
                 resources:
-                  requests: { cpu: 10m, memory: 32Mi }
+                  requests: { cpu: 10m, memory: 80Mi }
                   limits: { memory: 256Mi }
+  # These two use more: they hold every manifest and Helm release they apply.
+  - target: { kind: Deployment, name: (kustomize|helm)-controller }
+    patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: all
+      spec:
+        template:
+          spec:
+            containers:
+              - name: manager
+                resources:
+                  requests: { memory: 192Mi }
