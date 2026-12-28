@@ -71,7 +71,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: signage
-          image: ghcr.io/adrieng-ch/lauzhack-signage:55-cb73b7d # {"$imagepolicy": "flux-system:lauzhack-signage"}
+          image: ghcr.io/adrieng-ch/lauzhack-signage:57-033aa77 # {"$imagepolicy": "flux-system:lauzhack-signage"}
           imagePullPolicy: IfNotPresent # tags are never reused
           envFrom:
             - configMapRef:
