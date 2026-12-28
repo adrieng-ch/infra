@@ -10,7 +10,7 @@ PROXY=/api/v1/namespaces/monitoring/services
 MARKER='image: .*\$imagepolicy'
 
 usage() {
-  cat <<'USAGE'
+    cat <<'USAGE'
 ops status                   what is broken, paused or alerting, and how old the backups are
 ops deploys <app>            the app's latest deploys
 ops rollback <app> [commit]  put its images back as before the last deploy (or as of
@@ -27,155 +27,162 @@ USAGE
 }
 
 if [[ -t 1 ]]; then
-  red=$'\e[31m' green=$'\e[32m' yellow=$'\e[33m' reset=$'\e[0m'
+    red=$'\e[31m' green=$'\e[32m' yellow=$'\e[33m' reset=$'\e[0m'
 else
-  red='' green='' yellow='' reset=''
+    red='' green='' yellow='' reset=''
 fi
 ok() { printf '%s✓%s %s\n' "$green" "$reset" "$*"; }
 warn() { printf '%s!%s %s\n' "$yellow" "$reset" "$*"; }
 bad() { printf '%s✗%s %s\n' "$red" "$reset" "$*"; }
 die() {
-  printf '%serror:%s %s\n' "$red" "$reset" "$*" >&2
-  exit 1
+    printf '%serror:%s %s\n' "$red" "$reset" "$*" >&2
+    exit 1
 }
 confirm() {
-  local answer
-  read -rp "$1 [y/N] " answer
-  [[ $answer == [yY] ]] || die "stopped, nothing changed"
+    local answer
+    read -rp "$1 [y/N] " answer
+    [[ $answer == [yY] ]] || die "stopped, nothing changed"
 }
 
 need_cluster() {
-  local server
-  server=$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')
-  [[ $server == https://kube-01.* ]] || die "kubectl points at '$server', not kube-01"
-  kubectl get --raw /readyz >/dev/null || die "can't reach the cluster: is this machine on the tailnet?"
+    local server
+    server=$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')
+    [[ $server == https://kube-01.* ]] || die "kubectl points at '$server', not kube-01"
+    kubectl get --raw /readyz >/dev/null || die "can't reach the cluster: is this machine on the tailnet?"
 }
 need_app() {
-  [[ -n ${1:-} && -d apps/$1 ]] || die "which app? $(cd apps && echo *)"
+    [[ -n ${1:-} && -d apps/$1 ]] || die "which app? $(cd apps && echo *)"
 }
 
 # report <what is fine> <what is not>: reads the problems on stdin, one per line.
 report() {
-  local lines
-  mapfile -t lines
-  if ((${#lines[@]} == 0)); then ok "$1"; else
-    bad "$2"
-    printf '    %s\n' "${lines[@]}"
-  fi
+    local lines
+    mapfile -t lines
+    if ((${#lines[@]} == 0)); then ok "$1"; else
+        bad "$2"
+        printf '    %s\n' "${lines[@]}"
+    fi
 }
 
 status() {
-  need_cluster
-  local json file
-  json=$(kubectl get kustomizations.kustomize.toolkit.fluxcd.io,helmreleases.helm.toolkit.fluxcd.io,gitrepositories.source.toolkit.fluxcd.io,imagerepositories.image.toolkit.fluxcd.io,imagepolicies.image.toolkit.fluxcd.io,imageupdateautomations.image.toolkit.fluxcd.io -A -o json)
-  jq -r '.items[] | select(any(.status.conditions[]?; .type == "Ready" and .status == "True") | not)
+    need_cluster
+    local json file
+    json=$(kubectl get kustomizations.kustomize.toolkit.fluxcd.io,helmreleases.helm.toolkit.fluxcd.io,gitrepositories.source.toolkit.fluxcd.io,imagerepositories.image.toolkit.fluxcd.io,imagepolicies.image.toolkit.fluxcd.io,imageupdateautomations.image.toolkit.fluxcd.io -A -o json)
+    jq -r '.items[] | select(any(.status.conditions[]?; .type == "Ready" and .status == "True") | not)
     | "\(.kind)/\(.metadata.name): \([.status.conditions[]? | select(.type == "Ready") | .message][0] // "no status yet")"' <<<"$json" |
-    report "Flux: everything applied" "Flux: not ready"
-  jq -r '.items[] | select(.spec.suspend == true) | "\(.kind)/\(.metadata.name)"' <<<"$json" |
-    report "Flux: nothing paused" "Flux: paused"
+        report "Flux: everything applied" "Flux: not ready"
+    jq -r '.items[] | select(.spec.suspend == true) | "\(.kind)/\(.metadata.name)"' <<<"$json" |
+        report "Flux: nothing paused" "Flux: paused"
 
-  kubectl get pods -A -o json | jq -r '.items[]
+    kubectl get pods -A -o json | jq -r '.items[]
     | select(.status.phase != "Succeeded")
     | select(any(.status.conditions[]?; .type == "Ready" and .status == "True") | not)
     | "\(.metadata.namespace)/\(.metadata.name): \([.status.containerStatuses[]?.state.waiting.reason // empty][0] // .status.phase)"' |
-    report "Pods: all ready" "Pods: not ready"
+        report "Pods: all ready" "Pods: not ready"
 
-  kubectl get --raw "$PROXY/kube-prometheus-stack-alertmanager:9093/proxy/api/v2/alerts?silenced=false&inhibited=false" |
-    jq -r '.[] | select(.labels.alertname | IN("Watchdog", "InfoInhibitor") | not)
+    kubectl get --raw "$PROXY/kube-prometheus-stack-alertmanager:9093/proxy/api/v2/alerts?silenced=false&inhibited=false" |
+        jq -r '.[] | select(.labels.alertname | IN("Watchdog", "InfoInhibitor") | not)
       | "\(.labels.severity // "-") \(.labels.alertname) \(.labels.namespace // ""): \(.annotations.summary // .annotations.description // "")"' |
-    report "Alerts: none" "Alerts firing"
+        report "Alerts: none" "Alerts firing"
 
-  kubectl -n databases get backups -o json | jq -r '[.items[] | select(.status.phase == "completed") | .status.stoppedAt] | max // empty' |
-    age_check "Postgres backup" 30
+    kubectl -n databases get backups -o json | jq -r '[.items[] | select(.status.phase == "completed") | .status.stoppedAt] | max // empty' |
+        age_check "Postgres backup" 30
 
-  if file=$(ssh -o ConnectTimeout=5 "$NODE" 'systemctl show k3s-backup -p Result --value
+    if file=$(ssh -o ConnectTimeout=5 "$NODE" 'systemctl show k3s-backup -p Result --value
       date -u -d "$(systemctl show k3s-backup -p ExecMainExitTimestamp --value)" +%Y-%m-%dT%H:%M:%SZ
       sha256sum < /usr/local/sbin/k3s-backup
       if [ -e /var/run/reboot-required ]; then echo reboot; else echo; fi'); then
-    local result finished sum reboot
-    { read -r result; read -r finished; read -r sum _; read -r reboot || true; } <<<"$file"
-    [[ $result == success ]] || bad "k3s backup: the last run failed ($result): journalctl -u k3s-backup on the node"
-    age_check "k3s backup" 30 <<<"$finished"
-    [[ $sum == "$(sha256sum <node/k3s-backup/k3s-backup.sh | cut -d' ' -f1)" ]] ||
-      warn "k3s backup: the node runs another version of the script than this checkout (ops install-node-backup)"
-    [[ -z $reboot ]] || warn "The node needs a reboot to finish its updates"
-  else
-    warn "Node: can't ssh to $NODE, k3s backup not checked"
-  fi
+        local result finished sum reboot
+        {
+            read -r result
+            read -r finished
+            read -r sum _
+            read -r reboot || true
+        } <<<"$file"
+        [[ $result == success ]] || bad "k3s backup: the last run failed ($result): journalctl -u k3s-backup on the node"
+        age_check "k3s backup" 30 <<<"$finished"
+        [[ $sum == "$(sha256sum <node/k3s-backup/k3s-backup.sh | cut -d' ' -f1)" ]] ||
+            warn "k3s backup: the node runs another version of the script than this checkout (ops install-node-backup)"
+        [[ -z $reboot ]] || warn "The node needs a reboot to finish its updates"
+    else
+        warn "Node: can't ssh to $NODE, k3s backup not checked"
+    fi
 }
 
 age_check() { # age_check <what> <max hours>, with a timestamp on stdin
-  local when hours
-  read -r when || true
-  [[ -n $when ]] || { bad "$1: none found"; return; }
-  hours=$((($(date +%s) - $(date -d "$when" +%s)) / 3600))
-  if ((hours <= $2)); then ok "$1: ${hours}h old"; else bad "$1: ${hours}h old"; fi
+    local when hours
+    read -r when || true
+    [[ -n $when ]] || {
+        bad "$1: none found"; return
+    }
+    hours=$((($(date +%s) - $(date -d "$when" +%s)) / 3600))
+    if ((hours <= $2)); then ok "$1: ${hours}h old"; else bad "$1: ${hours}h old"; fi
 }
 
 # The image lines Flux writes, as "<policy> <image>", in <commit> or the working tree.
 images_at() {
-  # shellcheck disable=SC2016 # $imagepolicy is text in the manifests
-  git grep -hE "$MARKER" "$2" -- "apps/$1" |
-    sed -E 's/.*image: ([^ ]+) # \{"\$imagepolicy": "flux-system:([^"]+)"\}.*/\2 \1/'
+    # shellcheck disable=SC2016 # $imagepolicy is text in the manifests
+    git grep -hE "$MARKER" "$2" -- "apps/$1" |
+        sed -E 's/.*image: ([^ ]+) # \{"\$imagepolicy": "flux-system:([^"]+)"\}.*/\2 \1/'
 }
 
 deploys() {
-  need_app "${1:-}"
-  git log -15 --format='%h  %<(14)%cr %s%n%w(0,4,4)%b' -G"$MARKER" -- "apps/$1" | grep -vE '^\s*(Co-Authored-By.*)?$'
+    need_app "${1:-}"
+    git log -15 --format='%h  %<(14)%cr %s%n%w(0,4,4)%b' -G"$MARKER" -- "apps/$1" | grep -vE '^\s*(Co-Authored-By.*)?$'
 }
 
 rollback() {
-  need_app "${1:-}"
-  local app=$1 commit=${2:-} last policy image now plan=()
-  [[ $(git branch --show-current) == main ]] || die "switch to main first"
-  [[ -z $(git status --porcelain) ]] || die "commit or stash your changes first"
-  need_cluster
-  git pull --quiet --ff-only
-  if [[ -z $commit ]]; then
-    # An app with several images gets one commit per image, moments apart: go back
-    # to before the first commit of that group.
-    local hash time previous=''
-    while read -r hash time; do
-      [[ -z $previous ]] || ((previous - time <= 120)) || break
-      last=$hash previous=$time
-    done < <(git log --format='%h %ct' -G"$MARKER" -- "apps/$app")
-    commit=$last^
-  fi
-  git rev-parse -q --verify "$commit^{commit}" >/dev/null || die "no commit $commit (see: ops deploys $app)"
+    need_app "${1:-}"
+    local app=$1 commit=${2:-} last policy image now plan=()
+    [[ $(git branch --show-current) == main ]] || die "switch to main first"
+    [[ -z $(git status --porcelain) ]] || die "commit or stash your changes first"
+    need_cluster
+    git pull --quiet --ff-only
+    if [[ -z $commit ]]; then
+        # An app with several images gets one commit per image, moments apart: go back
+        # to before the first commit of that group.
+        local hash time previous=''
+        while read -r hash time; do
+            [[ -z $previous ]] || ((previous - time <= 120)) || break
+            last=$hash previous=$time
+        done < <(git log --format='%h %ct' -G"$MARKER" -- "apps/$app")
+        commit=$last^
+    fi
+    git rev-parse -q --verify "$commit^{commit}" >/dev/null || die "no commit $commit (see: ops deploys $app)"
 
-  while read -r policy image; do
-    now=$(images_at "$app" HEAD | awk -v p="$policy" '$1 == p { print $2 }')
-    [[ -n $now && $now != "$image" ]] || continue
-    plan+=("$now $image")
-    echo "  $now -> ${image##*:}"
-  done < <(images_at "$app" "$commit")
-  ((${#plan[@]})) || die "$app already runs the images of $commit"
-  confirm "Deploy this to $app, and pause its automatic deploys?"
+    while read -r policy image; do
+        now=$(images_at "$app" HEAD | awk -v p="$policy" '$1 == p { print $2 }')
+        [[ -n $now && $now != "$image" ]] || continue
+        plan+=("$now $image")
+        echo "  $now -> ${image##*:}"
+    done < <(images_at "$app" "$commit")
+    ((${#plan[@]})) || die "$app already runs the images of $commit"
+    confirm "Deploy this to $app, and pause its automatic deploys?"
 
-  flux suspend image update "$app"
-  git pull --quiet --ff-only # Flux may have committed meanwhile
-  local entry files
-  mapfile -t files < <(git grep -lE "$MARKER" -- "apps/$app")
-  for entry in "${plan[@]}"; do
-    # Any tag, not just the one shown: a newer one may just have come in.
-    sed -i -E "s#(image: )${entry%%:*}:[^ ]+#\1${entry#* }#" "${files[@]}"
-  done
-  git commit --quiet -m "Roll back $app" -m "$(printf '%s\n' "${plan[@]/ / -> }")" -- "${files[@]}"
-  git push --quiet || die "the push failed: the commit is only local, and $app's deploys are paused (ops resume $app)"
-  flux reconcile kustomization "$app" --with-source
-  ok "$app rolled back. When a fixed image is built: ops resume $app"
+    flux suspend image update "$app"
+    git pull --quiet --ff-only # Flux may have committed meanwhile
+    local entry files
+    mapfile -t files < <(git grep -lE "$MARKER" -- "apps/$app")
+    for entry in "${plan[@]}"; do
+        # Any tag, not just the one shown: a newer one may just have come in.
+        sed -i -E "s#(image: )${entry%%:*}:[^ ]+#\1${entry#* }#" "${files[@]}"
+    done
+    git commit --quiet -m "Roll back $app" -m "$(printf '%s\n' "${plan[@]/ / -> }")" -- "${files[@]}"
+    git push --quiet || die "the push failed: the commit is only local, and $app's deploys are paused (ops resume $app)"
+    flux reconcile kustomization "$app" --with-source
+    ok "$app rolled back. When a fixed image is built: ops resume $app"
 }
 
 resume() {
-  need_app "${1:-}"
-  need_cluster
-  flux resume image update "$1"
+    need_app "${1:-}"
+    need_cluster
+    flux resume image update "$1"
 }
 
 backup_now() {
-  need_cluster
-  local backup
-  backup=$(kubectl create -o name -f - <<'YAML'
+    need_cluster
+    local backup
+    backup=$(kubectl create -o name -f - <<'YAML'
 apiVersion: postgresql.cnpg.io/v1
 kind: Backup
 metadata: { generateName: db-postgres-manual-, namespace: databases }
@@ -184,15 +191,15 @@ spec:
   method: plugin
   pluginConfiguration: { name: barman-cloud.cloudnative-pg.io }
 YAML
-  )
-  kubectl -n databases wait --for=jsonpath='{.status.phase}'=completed "$backup" --timeout=15m
-  ok "Postgres backed up"
-  ssh -t "$NODE" sudo systemctl start k3s-backup.service # returns once it is done
-  ok "k3s datastore backed up"
+    )
+    kubectl -n databases wait --for=jsonpath='{.status.phase}'=completed "$backup" --timeout=15m
+    ok "Postgres backed up"
+    ssh -t "$NODE" sudo systemctl start k3s-backup.service # returns once it is done
+    ok "k3s datastore backed up"
 }
 
 row_counts() { # row_counts <pod> <database>: "<table>|<rows>" lines
-  kubectl -n databases exec "$1" -c postgres -- psql -d "$2" -v ON_ERROR_STOP=1 -At -c "
+    kubectl -n databases exec "$1" -c postgres -- psql -d "$2" -v ON_ERROR_STOP=1 -At -c "
     select format('%I.%I', table_schema, table_name),
       (xpath('/row/n/text()', query_to_xml(format('select count(*) as n from %I.%I', table_schema, table_name), false, true, '')))[1]
     from information_schema.tables
@@ -201,16 +208,16 @@ row_counts() { # row_counts <pod> <database>: "<table>|<rows>" lines
 }
 
 restore_test() {
-  need_cluster
-  local live image folder primary db table rows restored rc=0
-  live=$(kubectl -n databases get cluster db-postgres -o json)
-  image=$(jq -r .spec.imageName <<<"$live")
-  primary=$(jq -r .status.currentPrimary <<<"$live")
-  # The folder the live cluster archives to (it changes after an in-place restore).
-  folder=$(jq -r '.metadata.name as $name | .spec.plugins[] | select(.isWALArchiver) | .parameters.serverName // $name' <<<"$live")
+    need_cluster
+    local live image folder primary db table rows restored rc=0
+    live=$(kubectl -n databases get cluster db-postgres -o json)
+    image=$(jq -r .spec.imageName <<<"$live")
+    primary=$(jq -r .status.currentPrimary <<<"$live")
+    # The folder the live cluster archives to (it changes after an in-place restore).
+    folder=$(jq -r '.metadata.name as $name | .spec.plugins[] | select(.isWALArchiver) | .parameters.serverName // $name' <<<"$live")
 
-  # create, not apply: it stops here if a db-restore from docs/03 already exists.
-  kubectl create -f - <<YAML
+    # create, not apply: it stops here if a db-restore from docs/03 already exists.
+    kubectl create -f - <<YAML
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata: { name: db-restore, namespace: databases }
@@ -228,40 +235,45 @@ spec:
         name: barman-cloud.cloudnative-pg.io
         parameters: { barmanObjectName: r2-postgres, serverName: $folder }
 YAML
-  trap 'kubectl -n databases delete cluster db-restore' EXIT
-  echo "restoring $folder from R2..."
-  kubectl -n databases wait --for=condition=Ready cluster/db-restore --timeout=15m
+    trap 'kubectl -n databases delete cluster db-restore' EXIT
+    echo "restoring $folder from R2..."
+    kubectl -n databases wait --for=condition=Ready cluster/db-restore --timeout=15m
 
-  for db in $(kubectl -n databases get databases.postgresql.cnpg.io -o jsonpath='{.items[*].spec.name}'); do
-    local live_rows restored_rows
-    live_rows=$(row_counts "$primary" "$db")
-    restored_rows=$(row_counts db-restore-1 "$db")
-    [[ -n $live_rows ]] || { warn "$db: has no tables"; continue; }
-    while IFS='|' read -r table rows; do
-      restored=$(awk -F'|' -v t="$table" '$1 == t { print $2 }' <<<"$restored_rows")
-      if [[ $restored == "$rows" ]]; then ok "$db $table: $rows rows"
-      elif [[ -z $restored ]] || ((restored == 0)); then bad "$db $table: $rows rows live, ${restored:-no table} restored"; rc=1
-      else warn "$db $table: $rows rows live, $restored restored (writes of the last few minutes may be missing)"; fi
-    done <<<"$live_rows"
-  done
-  ((rc == 0)) && ok "The backups restore. Update \"Last tested\" in docs/03-backup-restore.md, section 4"
-  return "$rc"
+    for db in $(kubectl -n databases get databases.postgresql.cnpg.io -o jsonpath='{.items[*].spec.name}'); do
+        local live_rows restored_rows
+        live_rows=$(row_counts "$primary" "$db")
+        restored_rows=$(row_counts db-restore-1 "$db")
+        [[ -n $live_rows ]] || {
+            warn "$db: has no tables"; continue
+        }
+        while IFS='|' read -r table rows; do
+            restored=$(awk -F'|' -v t="$table" '$1 == t { print $2 }' <<<"$restored_rows")
+            if [[ $restored == "$rows" ]]; then
+                ok "$db $table: $rows rows"
+            elif [[ -z $restored ]] || ((restored == 0)); then
+                bad "$db $table: $rows rows live, ${restored:-no table} restored"
+                rc=1
+            else warn "$db $table: $rows rows live, $restored restored (writes of the last few minutes may be missing)"; fi
+        done <<<"$live_rows"
+    done
+    ((rc == 0)) && ok "The backups restore. Update \"Last tested\" in docs/03-backup-restore.md, section 4"
+    return "$rc"
 }
 
 test_alert() {
-  need_cluster
-  kubectl -n monitoring exec alertmanager-kube-prometheus-stack-alertmanager-0 -c alertmanager -- \
-    amtool --alertmanager.url=http://localhost:9093 alert add TestAlert severity=warning namespace=monitoring \
-    --annotation=summary='Test from ops test-alert, nothing is wrong'
-  ok "sent: it should reach Discord within about 30 seconds, and resolve after 5 minutes"
+    need_cluster
+    kubectl -n monitoring exec alertmanager-kube-prometheus-stack-alertmanager-0 -c alertmanager -- \
+        amtool --alertmanager.url=http://localhost:9093 alert add TestAlert severity=warning namespace=monitoring \
+        --annotation=summary='Test from ops test-alert, nothing is wrong'
+    ok "sent: it should reach Discord within about 30 seconds, and resolve after 5 minutes"
 }
 
 install_node_backup() {
-  local dir
-  dir=$(ssh "$NODE" mktemp -d)
-  scp -q node/k3s-backup/k3s-backup.{sh,service,timer} "$NODE:$dir/"
-  # shellcheck disable=SC2029 # $dir is meant to expand here
-  ssh -t "$NODE" "sudo sh -ec '
+    local dir
+    dir=$(ssh "$NODE" mktemp -d)
+    scp -q node/k3s-backup/k3s-backup.{sh,service,timer} "$NODE:$dir/"
+    # shellcheck disable=SC2029 # $dir is meant to expand here
+    ssh -t "$NODE" "sudo sh -ec '
     test -f /etc/k3s-backup/env || { echo \"no /etc/k3s-backup/env yet: see node/k3s-backup/README.md\" >&2; exit 1; }
     install -m 755 $dir/k3s-backup.sh /usr/local/sbin/k3s-backup
     install -m 644 $dir/k3s-backup.service $dir/k3s-backup.timer /etc/systemd/system/
@@ -270,58 +282,73 @@ install_node_backup() {
     echo \"installed; running it once...\"
     systemctl start k3s-backup.service
   '; rc=\$?; rm -r $dir; exit \$rc"
-  ok "installed, and a backup ran"
+    ok "installed, and a backup ran"
 }
 
 ALERTS=platform/monitoring/grafana-alerts.yaml # AppErrorLogs lists the app namespaces
 
 check() {
-  local app rc=0 namespaces
-  namespaces=$(sed -nE 's/.*count_over_time\(\{namespace=~"([^"]+)"\}.*/\1/p' "$ALERTS")
-  for app in apps/*/; do
-    app=$(basename "$app")
-    grep -qx "  path: ./apps/$app" clusters/kube-01/apps.yaml || { bad "$app: not in clusters/kube-01/apps.yaml"; rc=1; }
-    grep -qx "    path: ./apps/$app" "apps/$app/images.yaml" || { bad "$app: no ImageUpdateAutomation for ./apps/$app in its images.yaml"; rc=1; }
-    [[ "|$namespaces|" == *"|$app|"* ]] || { bad "$app: not in the AppErrorLogs alert ($ALERTS)"; rc=1; }
-  done
-  ((rc == 0)) && ok "every app is registered everywhere"
-  return "$rc"
+    local app rc=0 namespaces
+    namespaces=$(sed -nE 's/.*count_over_time\(\{namespace=~"([^"]+)"\}.*/\1/p' "$ALERTS")
+    for app in apps/*/; do
+        app=$(basename "$app")
+        grep -qx "  path: ./apps/$app" clusters/kube-01/apps.yaml || {
+            bad "$app: not in clusters/kube-01/apps.yaml"
+            rc=1
+        }
+        grep -qx "    path: ./apps/$app" "apps/$app/images.yaml" || {
+            bad "$app: no ImageUpdateAutomation for ./apps/$app in its images.yaml"
+            rc=1
+        }
+        [[ "|$namespaces|" == *"|$app|"* ]] || {
+            bad "$app: not in the AppErrorLogs alert ($ALERTS)"
+            rc=1
+        }
+    done
+    ((rc == 0)) && ok "every app is registered everywhere"
+    return "$rc"
 }
 
 new_app() {
-  local app=${1:-} postgres='' port=8080 health=/api/health file
-  [[ $app =~ ^[a-z][a-z0-9-]{0,38}[a-z0-9]$ ]] || die "name: lowercase letters, digits and dashes"
-  shift
-  while (($#)); do
-    case $1 in
-      --postgres) postgres=1; shift ;;
-      --port) port=${2:?--port needs a number}; shift 2 ;;
-      --health) health=${2:?--health needs a path}; shift 2 ;;
-      *) die "unknown option $1" ;;
-    esac
-  done
-  [[ $port =~ ^[0-9]+$ ]] || die "--port: a number"
-  [[ $health =~ ^/[A-Za-z0-9/_.-]*$ ]] || die "--health: a path like /api/health"
-  [[ ! -e apps/$app ]] || die "apps/$app already exists"
+    local app=${1:-} postgres='' port=8080 health=/api/health file
+    [[ $app =~ ^[a-z][a-z0-9-]{0,38}[a-z0-9]$ ]] || die "name: lowercase letters, digits and dashes"
+    shift
+    while (($#)); do
+        case $1 in
+        --postgres)
+            postgres=1; shift
+            ;;
+        --port)
+            port=${2:?--port needs a number}; shift 2
+            ;;
+        --health)
+            health=${2:?--health needs a path}; shift 2
+            ;;
+        *) die "unknown option $1" ;;
+        esac
+    done
+    [[ $port =~ ^[0-9]+$ ]] || die "--port: a number"
+    [[ $health =~ ^/[A-Za-z0-9/_.-]*$ ]] || die "--health: a path like /api/health"
+    [[ ! -e apps/$app ]] || die "apps/$app already exists"
 
-  cp -r templates/app "apps/$app"
-  if [[ -n $postgres ]]; then
-    sed -i 's/#postgres#//' "apps/$app/app.yaml"
-    sed -i 's/^  - namespace.yaml$/&\n  - external-secret.yaml/' "apps/$app/kustomization.yaml"
-    cat >>"apps/$app/namespace.yaml" <<'YAML'
+    cp -r templates/app "apps/$app"
+    if [[ -n $postgres ]]; then
+        sed -i 's/#postgres#//' "apps/$app/app.yaml"
+        sed -i 's/^  - namespace.yaml$/&\n  - external-secret.yaml/' "apps/$app/kustomization.yaml"
+        cat >>"apps/$app/namespace.yaml" <<'YAML'
     # Allowed through the shared Postgres's NetworkPolicy (platform/databases).
     postgres-access: "true"
 YAML
-    postgres_manifests "$app"
-  else
-    sed -i '/#postgres#/d' "apps/$app/app.yaml"
-    rm "apps/$app/external-secret.yaml"
-  fi
-  for file in "apps/$app"/*.yaml; do
-    sed -i "s#__APP__#$app#g; s#__PORT__#$port#g; s#__HEALTH__#$health#g" "$file"
-  done
+        postgres_manifests "$app"
+    else
+        sed -i '/#postgres#/d' "apps/$app/app.yaml"
+        rm "apps/$app/external-secret.yaml"
+    fi
+    for file in "apps/$app"/*.yaml; do
+        sed -i "s#__APP__#$app#g; s#__PORT__#$port#g; s#__HEALTH__#$health#g" "$file"
+    done
 
-  cat >>clusters/kube-01/apps.yaml <<YAML
+    cat >>clusters/kube-01/apps.yaml <<YAML
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -339,10 +366,10 @@ spec:
   prune: true
   wait: true
 YAML
-  sed -i -E "s/(count_over_time\(\{namespace=~\"[^\"]+)\"/\1|$app\"/" "$ALERTS"
-  check
+    sed -i -E "s/(count_over_time\(\{namespace=~\"[^\"]+)\"/\1|$app\"/" "$ALERTS"
+    check
 
-  cat <<TEXT
+    cat <<TEXT
 
 Created apps/$app. Before you push:
   - review it (git diff; git status): it will be public at https://$app.adrieng.ch
@@ -354,17 +381,17 @@ TEXT
 }
 
 postgres_manifests() { # the role, database and credentials of one app
-  local file=platform/databases/postgres-cluster.yaml
-  # managed.roles is the last thing in the Cluster, which ends at the first ---.
-  awk -v app="$1" '
+    local file=platform/databases/postgres-cluster.yaml
+    # managed.roles is the last thing in the Cluster, which ends at the first ---.
+    awk -v app="$1" '
     /^---$/ && !done {
       print "      - name: " app "\n        ensure: present\n        login: true"
       print "        passwordSecret:\n          name: db-" app "-credentials"
       done = 1
     }
     { print }' "$file" >"$file.new"
-  mv "$file.new" "$file"
-  cat >>"$file" <<YAML
+    mv "$file.new" "$file"
+    cat >>"$file" <<YAML
 ---
 apiVersion: postgresql.cnpg.io/v1
 kind: Database
@@ -380,7 +407,7 @@ spec:
   # Keep the data if this manifest is ever deleted.
   databaseReclaimPolicy: retain
 YAML
-  cat >>platform/databases/postgres-credentials.yaml <<YAML
+    cat >>platform/databases/postgres-credentials.yaml <<YAML
 ---
 # Vaultwarden item \`postgres-$1\`, same shape as above.
 apiVersion: external-secrets.io/v1
@@ -417,16 +444,18 @@ YAML
 cmd=${1:-help}
 (($# == 0)) || shift
 case $cmd in
-  status | st) status ;;
-  deploys) deploys "$@" ;;
-  rollback) rollback "$@" ;;
-  resume) resume "$@" ;;
-  backup-now) backup_now ;;
-  restore-test) restore_test ;;
-  test-alert) test_alert ;;
-  install-node-backup) install_node_backup ;;
-  new-app) new_app "$@" ;;
-  check) check ;;
-  help | -h | --help) usage ;;
-  *) usage >&2; exit 2 ;;
+status | st) status ;;
+deploys) deploys "$@" ;;
+rollback) rollback "$@" ;;
+resume) resume "$@" ;;
+backup-now) backup_now ;;
+restore-test) restore_test ;;
+test-alert) test_alert ;;
+install-node-backup) install_node_backup ;;
+new-app) new_app "$@" ;;
+check) check ;;
+help | -h | --help) usage ;;
+*)
+    usage >&2; exit 2
+    ;;
 esac

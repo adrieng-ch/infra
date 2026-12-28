@@ -37,7 +37,12 @@ spec:
     matchExpressions:
       - key: app.kubernetes.io/name
         operator: In
-        values: [external-secrets, external-secrets-webhook, external-secrets-cert-controller]
+        values:
+          [
+            external-secrets,
+            external-secrets-webhook,
+            external-secrets-cert-controller,
+          ]
   policyTypes:
     - Ingress
   ingress:

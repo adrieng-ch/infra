@@ -20,9 +20,9 @@ ping_hc() { curl -fsS -m 10 --retry 3 -o /dev/null "${HEALTHCHECKS_URL}$1" || tr
 
 # On every exit, not only on ERR, which an explicit `exit 1` doesn't trigger.
 finish() {
-  local rc=$?
-  rm -rf "$WORK_DIR/stage" "${WORK_DIR:?}/$NAME"
-  if ((rc == 0)); then ping_hc ""; else ping_hc /fail; fi
+    local rc=$?
+    rm -rf "$WORK_DIR/stage" "${WORK_DIR:?}/$NAME"
+    if ((rc == 0)); then ping_hc ""; else ping_hc /fail; fi
 }
 trap finish EXIT
 ping_hc /start
@@ -31,14 +31,14 @@ rm -rf "$WORK_DIR/stage"
 install -d -m 700 "$WORK_DIR/stage"
 
 if [[ -f $SERVER_DIR/db/state.db ]]; then
-  # Default single-server datastore (sqlite through kine). .backup gives a
-  # consistent copy while k3s keeps writing.
-  sqlite3 "$SERVER_DIR/db/state.db" ".backup '$WORK_DIR/stage/state.db'"
+    # Default single-server datastore (sqlite through kine). .backup gives a
+    # consistent copy while k3s keeps writing.
+    sqlite3 "$SERVER_DIR/db/state.db" ".backup '$WORK_DIR/stage/state.db'"
 elif [[ -d $SERVER_DIR/db/etcd ]]; then
-  k3s etcd-snapshot save --name backup --dir "$WORK_DIR/stage"
+    k3s etcd-snapshot save --name backup --dir "$WORK_DIR/stage"
 else
-  echo "no k3s datastore found under $SERVER_DIR/db" >&2
-  exit 1
+    echo "no k3s datastore found under $SERVER_DIR/db" >&2
+    exit 1
 fi
 cp -a "$SERVER_DIR/token" "$SERVER_DIR/cred" "$WORK_DIR/stage/"
 cp -a /etc/rancher/k3s/config.yaml "$WORK_DIR/stage/"
@@ -47,7 +47,9 @@ cp -a /etc/rancher/k3s/config.yaml "$WORK_DIR/stage/"
 # its own. local-path keeps it under storage/. Fail loudly if it isn't found.
 shopt -s nullglob
 volumes=(/var/lib/rancher/k3s/storage/*_lauzhack_signage-data)
-((${#volumes[@]} == 1)) || { echo "expected 1 signage-data volume, found ${#volumes[@]}" >&2; exit 1; }
+((${#volumes[@]} == 1)) || {
+    echo "expected 1 signage-data volume, found ${#volumes[@]}" >&2; exit 1
+}
 cp -a "${volumes[0]}" "$WORK_DIR/stage/signage-data"
 
 tar -C "$WORK_DIR/stage" -czf - . | age -r "$AGE_RECIPIENT" >"$WORK_DIR/$NAME"

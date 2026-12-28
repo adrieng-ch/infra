@@ -7,14 +7,20 @@
     "managerFilePatterns": ["/^platform/.+\\.yaml$/", "/^apps/.+\\.yaml$/"]
   },
   "flux": {
-    "managerFilePatterns": ["/(^|/)gotk-components\\.ya?ml$/", "/^platform/.+\\.yaml$/", "/^clusters/.+\\.yaml$/"]
+    "managerFilePatterns": [
+      "/(^|/)gotk-components\\.ya?ml$/",
+      "/^platform/.+\\.yaml$/",
+      "/^clusters/.+\\.yaml$/"
+    ]
   },
   "customManagers": [
     {
       "description": "CloudNativePG Postgres image (imageName is not a standard image field)",
       "customType": "regex",
       "managerFilePatterns": ["/^platform/databases/postgres-cluster\\.yaml$/"],
-      "matchStrings": ["imageName: (?<depName>ghcr\\.io/cloudnative-pg/postgresql):(?<currentValue>\\d+\\.\\d+)"],
+      "matchStrings": [
+        "imageName: (?<depName>ghcr\\.io/cloudnative-pg/postgresql):(?<currentValue>\\d+\\.\\d+)"
+      ],
       "datasourceTemplate": "docker",
       "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)$"
     },
@@ -22,7 +28,9 @@
       "description": "k3s version in the system-upgrade Plan",
       "customType": "regex",
       "managerFilePatterns": ["/^platform/system-upgrade/plan\\.yaml$/"],
-      "matchStrings": ["version: (?<currentValue>v\\d+\\.\\d+\\.\\d+\\+k3s\\d+)"],
+      "matchStrings": [
+        "version: (?<currentValue>v\\d+\\.\\d+\\.\\d+\\+k3s\\d+)"
+      ],
       "datasourceTemplate": "github-releases",
       "depNameTemplate": "k3s-io/k3s",
       "versioningTemplate": "semver-coerced"
@@ -30,8 +38,12 @@
     {
       "description": "system-upgrade-controller release manifests",
       "customType": "regex",
-      "managerFilePatterns": ["/^platform/system-upgrade/kustomization\\.yaml$/"],
-      "matchStrings": ["system-upgrade-controller/releases/download/(?<currentValue>v[^/]+)/"],
+      "managerFilePatterns": [
+        "/^platform/system-upgrade/kustomization\\.yaml$/"
+      ],
+      "matchStrings": [
+        "system-upgrade-controller/releases/download/(?<currentValue>v[^/]+)/"
+      ],
       "datasourceTemplate": "github-releases",
       "depNameTemplate": "rancher/system-upgrade-controller"
     },

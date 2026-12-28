@@ -4,15 +4,15 @@ _As of 2026-12-25_
 
 This guide picks up after [01-kubernetes.md](01-kubernetes.md). The cluster then has the tunnel, Traefik and ESO; this guide adds the shared services apps build on: tailnet-only access to cluster Services, a shared Postgres with backups, monitoring with alerts to Discord, and k3s upgrades. Flux installs all of them from `platform/` (`clusters/kube-01/platform.yaml` sets the order); this guide explains what each one needs from you and how to use the result.
 
-| Component                 | What it gives you                                                 | Namespace      | In this repo                  |
-| ------------------------- | ----------------------------------------------------------------- | -------------- | ----------------------------- |
-| Tailscale operator        | A tailnet device per annotated Service or Ingress (`postgres`, …) | tailscale      | `platform/tailscale-operator` |
-| cert-manager              | mTLS certificates between the CNPG operator and its backup plugin | cert-manager   | `platform/cert-manager`       |
-| CloudNativePG + Barman    | The `db-postgres` cluster, continuous backups to R2               | cnpg-system    | `platform/cnpg`               |
-| Shared Postgres           | One database and login role per app                               | databases      | `platform/databases`          |
-| kube-prometheus-stack     | Prometheus, Alertmanager → Discord, Grafana on the tailnet        | monitoring     | `platform/monitoring`         |
-| Loki + Alloy              | 7 days of pod logs, node journal and Kubernetes events in Grafana | monitoring, node-exporter | `platform/logging` |
-| system-upgrade-controller | k3s upgrades from a version number in git                         | system-upgrade | `platform/system-upgrade`     |
+| Component                 | What it gives you                                                 | Namespace                 | In this repo                  |
+| ------------------------- | ----------------------------------------------------------------- | ------------------------- | ----------------------------- |
+| Tailscale operator        | A tailnet device per annotated Service or Ingress (`postgres`, …) | tailscale                 | `platform/tailscale-operator` |
+| cert-manager              | mTLS certificates between the CNPG operator and its backup plugin | cert-manager              | `platform/cert-manager`       |
+| CloudNativePG + Barman    | The `db-postgres` cluster, continuous backups to R2               | cnpg-system               | `platform/cnpg`               |
+| Shared Postgres           | One database and login role per app                               | databases                 | `platform/databases`          |
+| kube-prometheus-stack     | Prometheus, Alertmanager → Discord, Grafana on the tailnet        | monitoring                | `platform/monitoring`         |
+| Loki + Alloy              | 7 days of pod logs, node journal and Kubernetes events in Grafana | monitoring, node-exporter | `platform/logging`            |
+| system-upgrade-controller | k3s upgrades from a version number in git                         | system-upgrade            | `platform/system-upgrade`     |
 
 ## 1. Before Flux installs them
 
@@ -20,19 +20,19 @@ Everything below comes from Vaultwarden through ESO, except two values that live
 
 **1.1 Vaultwarden items** (readable by the ESO service account, 5.1 in the previous guide)
 
-| Item                 | Type  | Contents                                                                  | Used by                 |
-| -------------------- | ----- | ------------------------------------------------------------------------- | ----------------------- |
-| `tailscale-operator` | Login | username = OAuth client ID, password = client secret (`tskey-client-...`) | Tailscale operator      |
-| `r2-postgres-backup` | Login | username = R2 access key ID, password = secret access key                 | Postgres backups        |
-| `alertmanager`       | any   | custom fields `discord_webhook_url`, `healthchecks_url`                   | Alertmanager, Flux      |
-| `grafana-admin`      | Login | username = `admin`, password = long random                                | Grafana                 |
-| `postgres-<app>`     | Login | username = app name, password = long random alphanumeric                  | one per app (section 4) |
-| `ghcr-pull`          | Login | username = GitHub user, password = classic PAT with only `read:packages`  | private images          |
-| `flux-webhook`       | Login | password = long random; signs GitHub's webhooks                           | Flux ([04](04-flux.md), section 5) |
-| `flux-github-status` | Login | password = fine-grained token, only "Commit statuses: Read and write" on this repo | commit checks |
-| `backend-wca`        | any   | custom fields `WCA_CLIENT_ID`, `WCA_CLIENT_SECRET`, `SESSION_SECRET`      | wca                     |
-| `backend-cube-db`    | any   | custom field `API_TOKEN` (16+ characters)                                 | cube-db                 |
-| `backend-lauzhack`   | any   | custom field `ADMIN_TOKEN`                                                | lauzhack                |
+| Item                 | Type  | Contents                                                                           | Used by                            |
+| -------------------- | ----- | ---------------------------------------------------------------------------------- | ---------------------------------- |
+| `tailscale-operator` | Login | username = OAuth client ID, password = client secret (`tskey-client-...`)          | Tailscale operator                 |
+| `r2-postgres-backup` | Login | username = R2 access key ID, password = secret access key                          | Postgres backups                   |
+| `alertmanager`       | any   | custom fields `discord_webhook_url`, `healthchecks_url`                            | Alertmanager, Flux                 |
+| `grafana-admin`      | Login | username = `admin`, password = long random                                         | Grafana                            |
+| `postgres-<app>`     | Login | username = app name, password = long random alphanumeric                           | one per app (section 4)            |
+| `ghcr-pull`          | Login | username = GitHub user, password = classic PAT with only `read:packages`           | private images                     |
+| `flux-webhook`       | Login | password = long random; signs GitHub's webhooks                                    | Flux ([04](04-flux.md), section 5) |
+| `flux-github-status` | Login | password = fine-grained token, only "Commit statuses: Read and write" on this repo | commit checks                      |
+| `backend-wca`        | any   | custom fields `WCA_CLIENT_ID`, `WCA_CLIENT_SECRET`, `SESSION_SECRET`               | wca                                |
+| `backend-cube-db`    | any   | custom field `API_TOKEN` (16+ characters)                                          | cube-db                            |
+| `backend-lauzhack`   | any   | custom field `ADMIN_TOKEN`                                                         | lauzhack                           |
 
 The items are looked up **by name**, so each name must match exactly one item the account can see.
 
@@ -106,14 +106,14 @@ kube-prometheus-stack runs Prometheus (7 days or 4 GB of history), Alertmanager,
 
 **What alerts you, and where**
 
-| Alert source                          | Examples                                                                      | Goes to                 |
-| ------------------------------------- | ----------------------------------------------------------------------------- | ----------------------- |
-| kube-prometheus-stack defaults        | Pod crash looping, Deployment unavailable, node disk filling, memory pressure | Discord                 |
-| `platform/monitoring/grafana-alerts.yaml` | App and Flux error logs, out-of-memory kills                              | Discord                 |
-| `platform/monitoring/rules.yaml`      | Tunnel down, ExternalSecret not syncing, Postgres down, backup too old        | Discord                 |
-| `Watchdog` (always firing)            | Stops arriving when the cluster or Alertmanager is down                       | healthchecks.io → email |
-| k3s backup timer (`node/k3s-backup`)  | Nightly backup missed or failed                                               | healthchecks.io → email |
-| Cloudflare tunnel health notification | Tunnel unhealthy, including when the whole node is gone                       | Cloudflare → email      |
+| Alert source                              | Examples                                                                      | Goes to                 |
+| ----------------------------------------- | ----------------------------------------------------------------------------- | ----------------------- |
+| kube-prometheus-stack defaults            | Pod crash looping, Deployment unavailable, node disk filling, memory pressure | Discord                 |
+| `platform/monitoring/grafana-alerts.yaml` | App and Flux error logs, out-of-memory kills                                  | Discord                 |
+| `platform/monitoring/rules.yaml`          | Tunnel down, ExternalSecret not syncing, Postgres down, backup too old        | Discord                 |
+| `Watchdog` (always firing)                | Stops arriving when the cluster or Alertmanager is down                       | healthchecks.io → email |
+| k3s backup timer (`node/k3s-backup`)      | Nightly backup missed or failed                                               | healthchecks.io → email |
+| Cloudflare tunnel health notification     | Tunnel unhealthy, including when the whole node is gone                       | Cloudflare → email      |
 
 Each firing alert in Discord has a **Silence** link, which opens Grafana with the silence filled in.
 

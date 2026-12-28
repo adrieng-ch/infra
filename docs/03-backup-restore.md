@@ -6,14 +6,14 @@ This guide covers what is backed up, where it goes, and the exact steps for each
 
 ## 1. What is backed up
 
-| What                         | How                                                 | Where                          | Kept    | Restores                          |
-| ---------------------------- | --------------------------------------------------- | ------------------------------ | ------- | --------------------------------- |
-| Manifests, Helm values       | git                                                 | GitHub                         | forever | `./bootstrap.sh`                  |
-| App secrets                  | Vaultwarden (hosted) + your encrypted exports       | `vault.vaultwarden.uk`, laptop | -       | ESO re-syncs them                 |
-| Postgres (all app databases) | Barman Cloud plugin: WAL continuously, base nightly | R2 `kube-01-postgres`          | 30 days | any point in time, up to ~5 min ago (section 3) |
-| k3s datastore + keys         | `node/k3s-backup` timer, age-encrypted              | R2 `kube-01-k3s`               | 30 days | the cluster's objects (section 5) |
-| Signage volume (`signage-data`) | same archive as the k3s datastore               | R2 `kube-01-k3s`               | 30 days | state and uploads (section 5.1)   |
-| The two bootstrap secrets    | break-glass kit                                     | personal vault + offline copy  | -       | `kubectl create secret`           |
+| What                            | How                                                 | Where                          | Kept    | Restores                                        |
+| ------------------------------- | --------------------------------------------------- | ------------------------------ | ------- | ----------------------------------------------- |
+| Manifests, Helm values          | git                                                 | GitHub                         | forever | `./bootstrap.sh`                                |
+| App secrets                     | Vaultwarden (hosted) + your encrypted exports       | `vault.vaultwarden.uk`, laptop | -       | ESO re-syncs them                               |
+| Postgres (all app databases)    | Barman Cloud plugin: WAL continuously, base nightly | R2 `kube-01-postgres`          | 30 days | any point in time, up to ~5 min ago (section 3) |
+| k3s datastore + keys            | `node/k3s-backup` timer, age-encrypted              | R2 `kube-01-k3s`               | 30 days | the cluster's objects (section 5)               |
+| Signage volume (`signage-data`) | same archive as the k3s datastore                   | R2 `kube-01-k3s`               | 30 days | state and uploads (section 5.1)                 |
+| The two bootstrap secrets       | break-glass kit                                     | personal vault + offline copy  | -       | `kubectl create secret`                         |
 
 Not backed up: Prometheus history (7 days, rebuilt from scratch) and the cloudflared and Tailscale state (both re-register on their own).
 

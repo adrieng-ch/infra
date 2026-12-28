@@ -10,17 +10,17 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 die() {
-  printf '\033[31merror:\033[0m %s\n' "$*" >&2
-  exit 1
+    printf '\033[31merror:\033[0m %s\n' "$*" >&2
+    exit 1
 }
 
 require_secret() { # require_secret <namespace> <name> <where the docs explain it>
-  kubectl -n "$1" get secret "$2" >/dev/null 2>&1 ||
-    die "Secret $1/$2 is created by hand and doesn't exist yet: see $3"
+    kubectl -n "$1" get secret "$2" >/dev/null 2>&1 ||
+        die "Secret $1/$2 is created by hand and doesn't exist yet: see $3"
 }
 
 kubectl get nodes >/dev/null 2>&1 ||
-  die "can't reach the cluster: is this machine on the tailnet? check KUBECONFIG"
+    die "can't reach the cluster: is this machine on the tailnet? check KUBECONFIG"
 printf 'context: %s\n' "$(kubectl config current-context)"
 
 # Their namespaces now, so the hand-made secrets have somewhere to go; Flux adopts them.
