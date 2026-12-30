@@ -25,7 +25,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: cube-db
-          image: ghcr.io/adrieng-ch/cube-db:33-22ab91f # {"$imagepolicy": "flux-system:cube-db"}
+          image: ghcr.io/adrieng-ch/cube-db:35-6998ac9 # {"$imagepolicy": "flux-system:cube-db"}
           imagePullPolicy: IfNotPresent # tags are never reused
           env:
             - name: TIMEZONE # dates in CSV exports
