@@ -63,7 +63,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: home-operations/flate/action@v0.8.3
+      - uses: home-operations/flate/action@v0.8.4
         with:
           base: origin/${{ github.base_ref }}
           cache: true
